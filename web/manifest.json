@@ -1,0 +1,24 @@
+{
+ "name": "UV-K1 app bench",
+ "short_name": "UV-K1 bench",
+ "description": "F4HWN overlay apps on the real firmware, emulated.",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#4f6b72",
+ "theme_color": "#2e4246",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

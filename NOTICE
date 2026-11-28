@@ -1,0 +1,10 @@
+UV-K1 app bench - a browser emulator for F4HWN overlay apps (Quansheng UV-K1 / UV-K5 V3)
+Copyright 2026 Georgi Dobrishinov
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Included third-party material:
+- The F4HWN firmware image (web/firmware.js) and the firmware repository's apps (web/apps.js):
+  github.com/armel/uv-k1-k5v3-firmware-custom, Apache-2.0.
+- The decoder test signals (web/presets.js): built from that repository's test models.
+- The screen colour sets: from armel's UV Studio, Apache-2.0.

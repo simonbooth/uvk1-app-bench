@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e4246">
+<title>UV-K1 app bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M11 3h2v9h-2z"/><path d="M6.3 6.3l1.4 1.4A6 6 0 1 0 16.3 7.7l1.4-1.4A8 8 0 1 1 6.3 6.3z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.5 6a8.5 8.5 0 0 1 0 12l-1.4-1.4a6.5 6.5 0 0 0 0-9.2z"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M15.6 9.4l1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zm3 4a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1 11h2v2h-2zm1-9a3.5 3.5 0 0 1 2.2 6.2c-.7.6-1.2 1-1.2 1.8h-2c0-1.6.9-2.4 1.6-3A1.5 1.5 0 1 0 10.5 9.5h-2A3.5 3.5 0 0 1 12 6z"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"/></symbol>
+  <symbol id="i-dev" viewBox="0 0 24 24"><path d="M8.6 7.4L4 12l4.6 4.6 1.4-1.4L6.8 12l3.2-3.2zM15.4 7.4L14 8.8l3.2 3.2-3.2 3.2 1.4 1.4L20 12z"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  <symbol id="i-air" viewBox="0 0 24 24"><path d="M11 13h2v8h-2z"/><circle cx="12" cy="11" r="2"/><path d="M7.8 6.8l1.4 1.4a4 4 0 0 0 0 5.6l-1.4 1.4a6 6 0 0 1 0-8.4zM16.2 6.8a6 6 0 0 1 0 8.4l-1.4-1.4a4 4 0 0 0 0-5.6zM5 4l1.4 1.4a8 8 0 0 0 0 11.2L5 18A10 10 0 0 1 5 4zM19 4a10 10 0 0 1 0 14l-1.4-1.4a8 8 0 0 0 0-11.2z"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><path d="M14 2h2v5h-2z"/><path d="M7 7h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm1 2.5v4h8v-4zM8 15v2h2v-2zm3 0v2h2v-2zm3 0v2h2v-2zm-6 3v2h2v-2zm3 0v2h2v-2zm3 0v2h2v-2z"/></symbol>
+  <symbol id="i-sensor" viewBox="0 0 24 24"><path d="M10 3h4v10.3a4.5 4.5 0 1 1-4 0zm1.5 2v9.2a3 3 0 1 0 1 0V5z"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><path d="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zm1 5v6h6V9z"/><path d="M9 1h2v3H9zM13 1h2v3h-2zM9 20h2v3H9zM13 20h2v3h-2zM1 9h3v2H1zM1 13h3v2H1zM20 9h3v2h-3zM20 13h3v2h-3z"/></symbol>
+</svg>
+
+<header class="bar">
+  <button class="brandmark" id="top" data-tip="Back to the radio" aria-label="UV-K1 bench: back to the radio">
+    <svg class="logo" aria-hidden="true"><use href="#i-radio"/></svg>
+    <span class="name">UV-K1 <b>bench</b></span>
+    <span class="badge radio-no" id="radioNo" data-tip="This tab is a radio of its own, with its own apps, flash and settings. Another tab is another radio">Radio 1</span>
+  </button>
+  <div class="pill" id="pill" aria-live="polite"><span class="dot" id="pillDot"></span><span id="pillText">Starting</span></div>
+  <div class="tools">
+    <!-- the screen's two buttons together (record a GIF, save a picture), a divider, then the radio's: speed, pause, power, sound; help last -->
+    <button class="icon rec" id="rec" aria-label="Record a GIF" aria-pressed="false" data-tip="Record the screen as an animated GIF (R); press again to save it (at most 2 minutes: then it is saved by itself)"><svg><use href="#i-rec"/></svg></button>
+    <button class="icon accent" id="shot" aria-label="Save a screenshot" data-tip="Save the radio screen as a PNG (Ctrl+S)"><svg><use href="#i-camera"/></svg></button>
+    <span class="tsep" aria-hidden="true"></span>
+    <div class="seg" id="speed" role="radiogroup" aria-label="Speed" data-tip="How fast the radio's time runs. Sound plays at 1× only.">
+      <button role="radio" data-speed="1" aria-checked="true">1×</button>
+      <button role="radio" data-speed="10" aria-checked="false">10×</button>
+      <button role="radio" data-speed="60" aria-checked="false">60×</button>
+    </div>
+    <button class="icon" id="pause" aria-label="Pause" data-tip="Pause the radio: its time stops (P)"><svg><use href="#i-pause"/></svg></button>
+    <button class="icon" id="power" aria-label="Power off and on" data-tip="Switch the radio off and on: tests how an app comes back"><svg><use href="#i-power"/></svg></button>
+    <button class="icon" id="sound" aria-label="Sound" aria-pressed="false" data-tip="Sound on or off: tones, received audio, FM"><svg><use href="#i-mute"/></svg></button>
+    <button class="icon" id="install" hidden aria-label="Install as an app" data-tip="Install the bench as an app: its own window, works offline"><svg><use href="#i-install"/></svg></button>
+    <button class="icon" id="help" aria-label="Help and keys" data-tip="Keys and quick help (?)"><svg><use href="#i-help"/></svg></button>
+  </div>
+</header>
+
+<main class="bench">
+  <section class="radio-col" aria-label="Radio">
+    <div class="radio" id="radio">
+      <div class="side-keys" aria-label="Side keys">
+        <button class="side ptt" data-key="PTT" data-tip="PTT (Space)"><span>PTT</span></button>
+        <button class="side" data-key="SIDE1" data-tip="Side key 1 ( [ )"><span>S1</span></button>
+        <button class="side" data-key="SIDE2" data-tip="Side key 2 ( ] )"><span>S2</span></button>
+      </div>
+      <div class="grille" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="brand">
+        <span id="brand">UV-K1</span>
+        <span class="leds">
+          <span class="led tx" id="ledTx" data-tip="Red: transmitting"></span>
+          <span class="led rx" id="ledRx" data-tip="Green: the app's LED"></span>
+        </span>
+        <span class="fw" id="fwName">F4HWN Fusion</span>
+      </div>
+      <div class="bezel" id="bezel"><canvas id="lcd" width="264" height="136" aria-label="Radio screen"></canvas></div>
+      <div class="keypad" id="keypad">
+        <div class="row fn">
+          <button data-key="MENU" data-tip="MENU (Enter)">MENU</button>
+          <button data-key="UP" id="keyUp" aria-label="Up" data-tip="↑ or ←">▲</button>
+          <button data-key="DOWN" id="keyDown" aria-label="Down" data-tip="↓ or →">▼</button>
+          <button data-key="EXIT" data-tip="EXIT (Esc)">EXIT</button>
+        </div>
+        <div class="grid">
+          <button data-key="1">1<small>BAND</small></button>
+          <button data-key="2">2<small>A/B</small></button>
+          <button data-key="3">3<small>VFO MR</small></button>
+          <button data-key="4">4<small>FC</small></button>
+          <button data-key="5">5<small>NOAA</small></button>
+          <button data-key="6">6<small>H/M/L</small></button>
+          <button data-key="7">7<small>VOX</small></button>
+          <button data-key="8">8<small>R</small></button>
+          <button data-key="9">9<small>CALL</small></button>
+          <button data-key="STAR" data-tip="* (S)">*<small>SCAN</small></button>
+          <button data-key="0">0<small>FM</small></button>
+          <button data-key="F" data-tip="F (F or #)">F<small>#</small></button>
+        </div>
+      </div>
+    </div>
+    <div class="swatches" id="swatches" role="radiogroup" aria-label="Screen colour">
+      <button role="radio" data-color="g" style="--c:#e5e0ec;--i:#2a213f" aria-label="Grey" data-tip="Grey screen (G)"></button>
+      <button role="radio" data-color="o" style="--c:#ffc125;--i:#41310a" aria-label="Orange" data-tip="Orange screen (O)"></button>
+      <button role="radio" data-color="x" style="--c:#93bf5c;--i:#14240c" aria-label="Olive" data-tip="Olive screen (X): green, UV Studio's olive with the backlight off"></button>
+    </div>
+    <p class="under" id="under"></p>
+    <p class="keys-hint">Keyboard: digits, arrows, Enter = MENU, Esc = EXIT, S = *, F, Space = PTT, [ ] side keys, P = pause, G O X = screen colour, R = record GIF, ? = help.</p>
+  </section>
+
+  <section class="panel-col" aria-label="Bench">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="apps" aria-selected="true"><svg><use href="#i-apps"/></svg><span>Apps</span></button>
+      <button role="tab" data-tab="air" aria-selected="false"><svg><use href="#i-air"/></svg><span>Air</span></button>
+      <button role="tab" data-tab="radio" aria-selected="false"><svg><use href="#i-radio"/></svg><span>Radio</span></button>
+      <button role="tab" data-tab="sensors" aria-selected="false"><svg><use href="#i-sensor"/></svg><span>Sensors</span></button>
+      <button role="tab" data-tab="dev" aria-selected="false"><svg><use href="#i-dev"/></svg><span>Dev</span></button>
+      <button role="tab" data-tab="system" aria-selected="false"><svg><use href="#i-chip"/></svg><span>System</span></button>
+    </nav>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="tab" id="tab-apps" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Apps in the radio</h2>
+          <label class="btn accent file" data-tip="Choose one or more .app files"><input type="file" id="file" accept=".app" multiple>Install</label>
+        </div>
+        <p class="hint">Run one here, or on the radio: MENU, then ▲ ▼ and MENU. Drop .app files anywhere on the page to install them.</p>
+        <ol class="apps" id="apps"></ol>
+      </div>
+      <details class="card fold">
+        <summary><h2>Add a bundled app</h2><span class="muted">the firmware repository's apps</span></summary>
+        <p class="hint">Every app of the F4HWN firmware repository, to install again after removing one. Your own apps: Install, or watch their build folder (Dev).</p>
+        <div class="chips" id="library"></div>
+      </details>
+      <details class="card fold">
+        <summary><h2>Flash memory</h2><span class="muted">load, save or erase the whole flash</span></summary>
+        <p class="hint">The 2 MiB external flash holds the apps and their settings, laid out as on the radio (64 slots). This browser keeps it.</p>
+        <div class="row-btns">
+          <label class="btn file" data-tip="A 2 MiB .bin, a dump from a radio too"><input type="file" id="flashIn" accept=".bin">Load image</label>
+          <button class="btn" id="flashOut" data-tip="Download the whole flash as uvk1-flash.bin">Save image</button>
+          <button class="btn danger" id="flashErase" data-tip="Remove every app and its settings">Erase</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="tab" id="tab-air" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Waterfall</h2>
+          <select id="wfSpan" aria-label="Span" data-tip="Width of the band shown around the tuned frequency">
+            <option value="25000">25 kHz</option><option value="100000" selected>100 kHz</option><option value="500000">500 kHz</option><option value="2000000">2 MHz</option>
+          </select>
+        </div>
+        <div class="wf-wrap"><canvas id="wf" width="512" height="140" aria-label="Waterfall" data-tip="Click to tune the VFO there"></canvas><span class="wf-mark"></span></div>
+        <div class="wf-scale"><span id="wfLo"></span><span id="wfMid"></span><span id="wfHi"></span></div>
+        <div class="row-btns">
+          <button class="btn" id="recRx" data-tip="Record the receiver's audio (what af_capture_sample returns) to a WAV file">Record what the radio hears</button>
+          <span class="hint" id="recRxNote"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>On the air</h2>
+        <p class="hint">Stations the radio can receive. The green edge marks the one heard on the tuned frequency right now.</p>
+        <ul class="signals" id="signals"></ul>
+        <p class="hint peers" id="peers"></p>
+      </div>
+      <div class="card">
+        <h2>Add a station</h2>
+        <div class="form">
+          <label class="f-wide">What it sends
+            <select id="sigKind" data-tip="The decoder signals come from the repository's test models"></select></label>
+          <label>Frequency, MHz <input id="sigFreq" inputmode="decimal" data-tip="Where it transmits"></label>
+          <label>Level, dBm <input id="sigDbm" inputmode="numeric" value="-80" data-tip="-120 is the noise floor, -60 a strong station"></label>
+          <label>Tone <select id="sigTone" data-tip="The CTCSS or DCS the station sends: with an RX tone set, the radio's squelch opens only for the same one"></select></label>
+          <label>Modulation <select id="sigMod" data-tip="A receiver on another modulation hears only noise"><option value="0">FM</option><option value="1">AM</option><option value="2">USB</option></select></label>
+          <label class="f-wide" id="sigParamL"><span id="sigParamName">Text</span><input id="sigParam"></label>
+          <label class="btn file f-wide" id="sigFileL" hidden><input type="file" id="sigFile" accept="audio/*"><span id="sigFileName">Choose an audio file</span></label>
+        </div>
+        <div class="row-btns"><button class="btn accent" id="sigAdd" data-tip="Starts half a second from now; presets repeat with a 3 s pause">Put it on the air</button></div>
+      </div>
+      <div class="card">
+        <h2>Broadcast FM</h2>
+        <p class="hint">Stations the BroadcastFM app (BK1080) can find. They play a soft chord on the speaker.</p>
+        <label class="wide">FM stations, MHz <input id="fmst" value="87.6, 91.4, 104.5" data-tip="fm_valid() finds a station on these frequencies"></label>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-radio" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Radio</h2>
+        <div class="form">
+          <label>Model
+            <select id="model" data-tip="The keys (UV-K1: ◀ ▶) and nav_dir()"><option value="k1">UV-K1</option><option value="k5">UV-K5 V3</option></select></label>
+          <label>Backlight off after
+            <select id="bl" data-tip="The backlight goes off after this time without a key"><option value="0">never</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
+          <label>FSK noise
+            <select id="fsknoise" data-tip="Noise now and then matches the FSK sync word on a real radio: a sync interrupt, a few garbage words and no end. Apps that receive FSK must re-arm on their own; this tries them"><option value="0">off</option><option value="10000">every ~10 s</option><option value="3000">every ~3 s</option></select></label>
+          <label>Screen saver
+            <select id="sav" data-tip="The firmware's SetSav menu (OFF on a new radio). When it is on and the backlight goes off, an app with the screen-saver flag pauses its drawing (APP_KEY_SAVER) and the radio shows its logo or matrix; the bench shows the app's last screen, dimmed. OFF: the app keeps drawing with the backlight off"><option value="off">OFF</option><option value="logo">LOGO</option><option value="logoplus">LOGO+</option><option value="matrix">MATRIX</option></select></label>
+          <label>Callsign <input id="call" maxlength="10" value="F4HWN" autocomplete="off" data-tip="What boot_callsign() returns"></label>
+          <label class="f-wide">Battery <output id="batOut"></output>
+            <input type="range" id="bat" min="6.0" max="8.6" step="0.05" value="7.9" data-tip="Below 6.3 V or above 8.5 V tx_state() refuses to transmit"></label>
+          <label class="check f-wide" data-tip="As the radio does: an app running at switch-off starts again, with its last logged settings"><input type="checkbox" id="resume" checked> Resume the app when the radio is switched on</label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Screen</h2>
+        <p class="hint">The backlight colours of UV Studio's viewer, chosen under the radio or with G, O and X. With the backlight off, or in the screen saver, they go darker (the olive screen takes UV Studio's olive).</p>
+        <div class="form">
+          <label class="check f-wide" data-tip="Show the gaps between the LCD pixels (on larger screens)"><input type="checkbox" id="lcdGrid"> Pixel grid</label>
+          <label class="check f-wide" data-tip="Light pixels on a dark screen"><input type="checkbox" id="lcdInvert"> Inverted</label>
+          <label class="check f-wide" data-tip="Pixels fade in and out like liquid crystal and colours blend, as UV Studio's viewer draws them. Off: everything changes at once"><input type="checkbox" id="lcdSmooth"> Smooth screen changes</label>
+        </div>
+      </div>
+      <div class="card" id="speakerCard">
+        <h2>Speaker</h2>
+        <p class="hint">Turn the sound on with the speaker button in the top bar. It plays at 1× speed.</p>
+        <div class="form">
+          <label class="f-wide" data-tip="The speaker volume of this page">Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="0.5"></label>
+          <label class="check f-wide" data-tip="Decoders keep the speaker off; this lets you hear what they decode"><input type="checkbox" id="hearRx"> Hear the received audio even when the app mutes it</label>
+          <label class="check f-wide" data-tip="The tones the radio transmits (CW, AFSK), as a monitor"><input type="checkbox" id="hearTx" checked> Hear what the radio transmits</label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>VFO</h2>
+        <p class="hint">What rx_freq(), tx_freq(), beam_get() and vfo_stage() see; an app that stages a VFO changes it here.</p>
+        <div class="form">
+          <label>RX, MHz <input id="rx" inputmode="decimal" value="144.80000" data-tip="rx_freq(), where the receiver listens"></label>
+          <label>TX offset, MHz <input id="txoff" inputmode="decimal" value="0" data-tip="tx_freq() is RX plus the offset"></label>
+          <label>Modulation <select id="mod" data-tip="FM, AM or USB. tx_state() refuses to transmit unless FM, as the firmware does"><option value="0">FM</option><option value="1">AM</option><option value="2">USB</option></select></label>
+          <label>Bandwidth <select id="bw" data-tip="Wide 12.5 kHz or narrow 6.25 kHz: the receiver filter and the channel apps read"><option value="0">Wide</option><option value="1">Narrow</option></select></label>
+          <label>RX tone <select id="rxTone" data-tip="CTCSS or DCS on receive: the squelch opens only for a station sending it"></select></label>
+          <label>TX tone <select id="txTone" data-tip="CTCSS or DCS sent with the transmissions (another tab's radio sees it)"></select></label>
+          <label>Power <select id="pwr" data-tip="The VFO's own power level"><option value="0">USER</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">HIGH</option></select></label>
+          <label class="check f-wide" data-tip="Transmit on the RX frequency and receive on the TX one"><input type="checkbox" id="rev"> Reverse</label>
+          <label class="check f-wide" data-tip="The VFO's TX lock: tx_state() refuses outside the TX bands (137 to 600 MHz with F4HWN's default F lock)"><input type="checkbox" id="txlock"> TX lock</label>
+          <label class="check f-wide" data-tip="Off: tx_state() answers 1 (TX disabled), as for a TX-locked frequency"><input type="checkbox" id="txok" checked> Transmitting allowed</label>
+        </div>
+        <p class="hint" id="txNote"></p>
+      </div>
+      <div class="card">
+        <h2>Memory channels</h2>
+        <p class="hint">What mr() returns. Apps can select one; Beam saves into the first free one.</p>
+        <div class="table-wrap"><table class="mem"><thead><tr><th data-tip="Memory number, 1 to 1024">No.</th><th data-tip="Receive frequency">MHz</th><th data-tip="Up to 10 characters">Name</th><th data-tip="The scan list it belongs to">List</th><th></th></tr></thead><tbody id="mem"></tbody></table></div>
+        <div class="row-btns"><button class="btn" id="memAdd" data-tip="A new memory on the VFO frequency, at the first free number">Add a channel</button></div>
+        <label class="wide">Scan list names, comma separated <input id="lists" value="2M, 70CM, PMR" data-tip="What mr(APP_MR_LIST_NAME) returns, 4 characters each"></label>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-sensors" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Temperature sensor</h2>
+        <p class="hint">The MCU's sensor (ADC channel 16) reads the case temperature plus the radio's own heating.</p>
+        <label class="slider"><span>Room <output id="ambOut">23.4 °C</output></span>
+          <input type="range" id="amb" min="-20" max="45" step="0.1" value="23.4" data-tip="The radio follows a change in about 10 minutes"></label>
+        <div class="sub-box">
+          <label class="slider"><span>Start as if on for <output id="upOut">0 min</output></span>
+            <input type="range" id="up" min="0" max="240" step="1" value="0" data-tip="For apps that depend on the time since power-on (a self-heating model, for example)"></label>
+          <div class="row-btns">
+            <button class="btn" id="upGo" data-tip="Switch the radio on again with ticks_ms() starting at this time">Power on like that</button>
+          </div>
+          <p class="hint">On the radio the clock starts at 0 at every power-on, as here with the power button. This starts it later, once.</p>
+        </div>
+        <div class="form">
+          <label>Self-heating
+            <select id="heat" data-tip="The measured warm-up of each radio after power-on"><option value="k1">UV-K1</option><option value="k5">UV-K5 V3</option><option value="none">None</option></select></label>
+          <label class="check" data-tip="About ±0.1 °C of ADC noise, as on the radio"><input type="checkbox" id="noise" checked> Sensor noise</label>
+        </div>
+        <p class="hint" id="chip"></p>
+      </div>
+      <div class="card">
+        <h2>GPS</h2>
+        <p class="hint">What gps_position() returns. On the radio the position comes from K5Viewer.</p>
+        <div class="form">
+          <label class="check f-wide" data-tip="Off: gps_position() answers false, as with no K5Viewer link"><input type="checkbox" id="gpsOn"> Give apps a position</label>
+          <label>Latitude <input id="lat" inputmode="decimal" value="42.1354" data-tip="Degrees, north positive"></label>
+          <label>Longitude <input id="lon" inputmode="decimal" value="24.7453" data-tip="Degrees, east positive"></label>
+        </div>
+        <div class="row-btns"><button class="btn" id="gpsHere" data-tip="Ask the browser for this device's position">Use my location</button></div>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-dev" role="tabpanel" hidden>
+      <div class="card dev">
+        <div class="card-head">
+          <h2>Develop</h2>
+          <span class="badge" id="devBadge">not watching</span>
+        </div>
+        <p class="hint">Point the bench at your app's build folder: each new build is installed and started at once, and its .elf gives the function names in faults and in the profiler.</p>
+        <div class="row-btns">
+          <button class="btn accent" id="watchDir" data-tip="Choose the folder build.sh writes the .app and .elf to">Watch a build folder</button>
+          <button class="btn" id="watchFile" data-tip="Watch one .app file instead">Watch an .app</button>
+          <button class="btn" id="watchStop" hidden>Stop watching</button>
+          <label class="btn file" data-tip="The app's .elf, for function names (not needed when a folder is watched)"><input type="file" id="symIn" accept=".elf">Load symbols</label>
+        </div>
+        <label class="switch-row" data-tip="Off: a new build is only installed; start it yourself"><input type="checkbox" id="devRestart" checked><span>Start the app again after each build</span></label>
+        <p class="hint" id="devNote"></p>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>USB serial</h2>
+          <label class="check" data-tip="As if a program on a computer had the radio's USB port open (DTR). Off: serial_write() fails, as with no host"><input type="checkbox" id="serHost" checked> Host connected</label>
+        </div>
+        <p class="hint">What the app sends with serial_write() shows here; what you send it reads with serial_read(). Start a line with hex: to send bytes, e.g. hex: c0 00 c0.</p>
+        <pre class="serout" id="serOut" aria-live="off"></pre>
+        <div class="serin">
+          <input id="serIn" placeholder="Text for the app" aria-label="Text to send" autocomplete="off" data-tip="Enter sends it">
+          <select id="serEnd" aria-label="Line ending" data-tip="Added to text lines (not to hex:)"><option value="cr">CR</option><option value="lf">LF</option><option value="crlf" selected>CR LF</option><option value="none">none</option></select>
+          <button class="btn accent" id="serSend" data-tip="Send to the app">Send</button>
+        </div>
+        <div class="row-btns">
+          <span class="muted">View: <b id="serModeNow">text</b></span>
+          <button class="btn small" id="serMode" data-tip="Next view: text, hexadecimal, or KISS frames decoded as AX.25 (for KISS TNC)">Hex</button>
+          <button class="btn small" id="serClear" data-tip="Empty the view">Clear</button>
+          <select id="serBaud" aria-label="Baud rate" data-tip="For the real port only: the radio's USB port has no baud rate"><option>9600</option><option>38400</option><option selected>115200</option></select>
+          <button class="btn small" id="serBridge" data-tip="Pass the bytes to a real serial port of the computer (a USB-serial adapter or a virtual port pair), for a program like Direwolf or a KISS client">Connect a serial port</button>
+        </div>
+        <p class="hint" id="serStats"></p>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Profiler</h2>
+          <button class="btn" id="profBtn" data-tip="Sample where the CPU spends its time">Start</button>
+        </div>
+        <p class="hint" id="profNote">Where the running app spends the CPU: in its own functions or in the firmware's. With the app's .elf (Develop) its functions have names.</p>
+        <div class="busy"><span>CPU busy</span><div class="meter"><i id="busyBar"></i></div><b id="busyPct">–</b></div>
+        <ol class="prof" id="prof"></ol>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Inspect an app</h2>
+          <select id="insApp" aria-label="App to inspect" data-tip="An installed app"></select></div>
+        <dl class="info" id="insInfo"></dl>
+        <h3 class="mt">Saved settings <span class="muted" id="insCfgNote"></span></h3>
+        <div class="hexcfg" id="insCfg" data-tip="The 16 bytes cfg_load() returns, in hexadecimal"></div>
+        <div class="row-btns">
+          <button class="btn" id="insCfgSave" data-tip="Write these 16 bytes as the app's saved settings">Save settings</button>
+          <button class="btn" id="insCfgErase" data-tip="Back to erased flash (FF): the app starts from its defaults">Erase settings</button>
+        </div>
+      </div>
+      <details class="card fold">
+        <summary><h2>Flash bytes</h2><span class="muted">a hex view of the 2 MiB flash</span></summary>
+        <div class="hexnav">
+          <button class="btn small" id="hexPrev" aria-label="Previous 256 bytes" data-tip="Previous 256 bytes">◀</button>
+          <input id="hexAddr" value="0x102000" aria-label="Flash address" data-tip="Any address of the 2 MiB flash; the app's slot is preselected">
+          <button class="btn small" id="hexNext" aria-label="Next 256 bytes" data-tip="Next 256 bytes">▶</button>
+          <select id="hexJump" aria-label="Jump to" data-tip="Parts of the selected app's slot">
+            <option value="0">Header</option><option value="64">Settings</option><option value="256">Assets</option><option value="4096">Code</option>
+          </select>
+        </div>
+        <pre class="hexview" id="hexView"></pre>
+      </details>
+    </div>
+
+    <div class="tab" id="tab-system" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Debug</h2>
+          <button class="btn" id="stop" data-tip="Return from the app now; its settings are kept">Stop app</button>
+        </div>
+        <dl class="info" id="dbg"></dl>
+        <pre class="fault" id="fault" hidden></pre>
+        <div class="card-head sub"><h3>Log</h3><button class="btn small" id="clearLog" data-tip="Empty the log">Clear</button></div>
+        <ol class="log" id="log"></ol>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>App services</h2><span class="badge" id="svcCount"></span></div>
+        <p class="hint">The functions the firmware offers apps (app_api.h), how this bench provides each, and in green how many times the running app has called it. Tap one for its signature.</p>
+        <div class="svc-tools">
+          <input type="search" id="svcFilter" placeholder="Find a service" aria-label="Find a service" autocomplete="off" data-tip="Searches names, descriptions and groups">
+          <label class="check" data-tip="Only the services the running app has called"><input type="checkbox" id="svcUsed"> Used by the app</label>
+        </div>
+        <div class="chips how" id="svcHow" role="group" aria-label="Show by kind"></div>
+        <div class="svc" id="svc"></div>
+      </div>
+      <div class="card">
+        <h2>Firmware</h2>
+        <dl class="info" id="fwInfo"></dl>
+        <p class="hint">Build the firmware, flash the .bin to the radio and load build/Fusion/f4hwn.fusion.elf here: apps then run on the same firmware.</p>
+        <div class="row-btns">
+          <label class="btn file" data-tip="build/Fusion/f4hwn.fusion.elf of your build; this browser keeps it"><input type="file" id="elfIn" accept=".elf">Load ELF</label>
+          <button class="btn" id="elfReset" data-tip="Back to the Fusion v7.0.0 built into this page">Built-in firmware</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Install as an app</h2><button class="btn accent" id="installBtn" disabled data-tip="Active when the browser can install the page (served over http or https)">Install</button></div>
+        <p class="hint">An installed bench opens in its own window, without the browser around it, and works offline.</p>
+        <p class="hint" id="installNote"></p>
+      </div>
+      <footer class="credits">
+        Firmware, bundled apps and decoder test signals: F4HWN Fusion, Apache-2.0, github.com/armel/uv-k1-k5v3-firmware-custom. Host ported from its app_screenshot.py and app_overlay.c.
+      </footer>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<dialog class="help" id="helpDlg" aria-labelledby="helpTitle">
+  <div class="card-head"><h2 id="helpTitle">Keys and quick help</h2><button class="icon" id="helpClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6.4 5l5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg></button></div>
+  <div class="help-grid">
+    <section>
+      <h3>The radio</h3>
+      <dl class="keys">
+        <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Number keys</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>←</kbd> <kbd>→</kbd></dt><dd>UP and DOWN (◀ ▶ on a UV-K1)</dd>
+        <dt><kbd>Enter</kbd></dt><dd>MENU</dd>
+        <dt><kbd>Esc</kbd></dt><dd>EXIT</dd>
+        <dt><kbd>S</kbd> or <kbd>*</kbd></dt><dd>* (SCAN)</dd>
+        <dt><kbd>F</kbd> or <kbd>#</kbd></dt><dd>F</dd>
+        <dt><kbd>Space</kbd></dt><dd>PTT</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Side keys 1 and 2</dd>
+      </dl>
+    </section>
+    <section>
+      <h3>The bench</h3>
+      <dl class="keys">
+        <dt><kbd>P</kbd></dt><dd>Pause or resume</dd>
+        <dt><kbd>R</kbd></dt><dd>Record a GIF, again to save it</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Screenshot</dd>
+        <dt><kbd>G</kbd> <kbd>O</kbd> <kbd>X</kbd></dt><dd>Grey, orange, olive screen</dd>
+        <dt><kbd>?</kbd></dt><dd>This help</dd>
+      </dl>
+      <h3>Where things are</h3>
+      <ul class="where">
+        <li><b>Apps</b>: install, run, remove; the flash image.</li>
+        <li><b>Air</b>: waterfall, stations to receive, FM stations, recording.</li>
+        <li><b>Radio</b>: model, battery, screen, speaker, VFO, memories.</li>
+        <li><b>Sensors</b>: temperature and GPS.</li>
+        <li><b>Dev</b>: watch your build folder, profiler, an app's bytes.</li>
+        <li><b>System</b>: faults and log, the app services, the firmware.</li>
+      </ul>
+    </section>
+  </div>
+</dialog>
+<script src="firmware.js"></script>
+<script src="apps.js"></script>
+<script src="presets.js"></script>
+<script src="cpu.js"></script>
+<script src="elf.js"></script>
+<script src="flash.js"></script>
+<script src="emu.js"></script>
+<script src="air.js"></script>
+<script src="audio.js"></script>
+<script src="tones.js"></script>
+<script src="serial.js"></script>
+<script src="services.js"></script>
+<script src="extras.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

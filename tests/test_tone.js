@@ -1,0 +1,21 @@
+// The squelch with an RX tone: open only for a station sending the same CTCSS / DCS.
+const path = require('path'), WEB = path.join(__dirname, '..', 'web');
+for (const f of ['cpu.js', 'flash.js', 'emu.js', 'air.js', 'tones.js']) require(path.join(WEB, f));
+require(path.join(WEB, 'firmware.js'));
+const { Radio } = globalThis.RadioEmu; const { Flash } = globalThis.ExtFlash; const { Air } = globalThis.VirtualAir;
+const air = new Air();
+const vfo = { rx: 14550000, modulation: 0, bandwidth: 0, rxCodeType: 0, rxCode: 0 };
+const r = new Radio(globalThis.FW, { flash: new Flash(), air, timing: 'cycles', vfo, channels: [], listNames: [] });
+r.mode = 'app';
+const st = air.add({ kind: 'carrier', freq: 14550000, dbm: -80, t0: 0, toneType: 1, toneCode: 8 });
+const check = (label) => console.log(label.padEnd(44), r.squelchOpen() ? 'open' : 'closed');
+check('no RX tone, station sends 88.5');
+vfo.rxCodeType = 1; vfo.rxCode = 8; check('RX 88.5, station 88.5');
+vfo.rxCode = 12; check('RX 100.0, station 88.5');
+st.toneType = 0; vfo.rxCode = 8; check('RX 88.5, station without a tone');
+vfo.rxCodeType = 2; vfo.rxCode = 0; st.toneType = 2; st.toneCode = 0; check('RX D023N, station D023N');
+st.toneType = 3; check('RX D023N, station D023I');
+vfo.rxCodeType = 0; st.mod = 1; check('FM receiver, AM station: squelch');
+console.log('FM receiver, AM station: audio is', Math.abs(r.audioSample() - 2048) < 60 ? 'noise only' : 'demodulated');
+vfo.bandwidth = 1; st.freq = 14550000 + 500; st.mod = 0; check('narrow RX, station 5 kHz off');
+vfo.bandwidth = 0; check('wide RX, station 5 kHz off');
