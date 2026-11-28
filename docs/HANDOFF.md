@@ -1,8 +1,10 @@
 # Handoff: continuing the UV-K1 app bench in a new session
 
-Give this file (and the archive) to a new assistant session to carry on the
-work on the emulator alone. The user's own apps are in `../user-apps/` and
-have their own handoff.
+Give this file to a new assistant session to carry on the work on the emulator
+alone. This repository is public: github.com/dobrishinov/uvk1-app-bench, online
+at https://dobrishinov.github.io/uvk1-app-bench/ (GitHub Pages). The user's own
+apps are in their own repositories (uvk1-kchat-suite, uvk1-thermo), each with
+its own hand-off.
 
 ## Who and how
 
@@ -13,8 +15,8 @@ have their own handoff.
   text, code, comments, docs) stays in **English**.
 - **Deliverables:** every new version of the page is a single HTML file named
   `radio-emulator-vNN.html` plus a zip of the split sources
-  (`radio-emulator-vNN.zip`). The current version is **v25**; continue with
-  v25. A change that is only a test, with no change to the product, gets no
+  (`radio-emulator-vNN.zip`). The current version is **v28**; the next one is
+  v29. A change that is only a test, with no change to the product, gets no
   new version.
 - **Way of working he expects:** precise, checked answers; audits before
   claiming something works; reproduce a reported bug before fixing it, then
@@ -28,7 +30,7 @@ have their own handoff.
 ## Getting started
 
 ```sh
-unzip uvk1-workspace-v27.zip && cd uvk1-workspace-v27/emulator
+git clone https://github.com/dobrishinov/uvk1-app-bench && cd uvk1-app-bench
 # the firmware, for rebuilding and for the reference tests
 git clone https://github.com/armel/uv-k1-k5v3-firmware-custom fw
 cd fw && git checkout 11035b83 && cmake --preset Fusion && cmake --build --preset Fusion && ./compile-app.sh all && cd ..
@@ -37,8 +39,10 @@ node tests/test_all.js                     # quick health check
 ```
 
 Work in `web/` (separate files, open `web/index.html` directly or serve it),
-then `python3 tools/bundle.py dist/radio-emulator-v28.html`. Bump the cache
-name in `web/sw.js` and the title in README when the version changes.
+then `python3 tools/bundle.py dist/radio-emulator-vNN.html` (remove the old
+file). When the version changes: the cache name in `web/sw.js`, the file name in
+README, docs/USER-GUIDE.md / .bg.md, docs/TESTING.md and the root `index.html`
+(it opens `web/`, so only if that changes), docs/CHANGELOG.md.
 
 ## What exists (v28)
 
@@ -87,10 +91,16 @@ hardware does, not what the datasheet implies) that cost time (do not repeat)
 - Launching apps from the main screen with F + shortcut.
 - Bulgarian UI translation.
 
-## The GitHub repository (release 5 of the KChat suite)
+## Published
 
-The bench is prepared as its own repository, `github.com/dobrishinov/uvk1-app-bench`: this folder
-plus LICENSE (Apache-2.0 for the bench's own code; the firmware and the bundled apps are F4HWN's,
-see NOTICE), `.github/workflows/tests.yml` (test_all, FSK collisions, the air) and the user guide
-`docs/USER-GUIDE.md` / `USER-GUIDE.bg.md`. The KChat suite (`uvk1-kchat-suite`) finds the bench
-when both are cloned side by side (its tests look for `../uvk1-app-bench/web`).
+- The repository: github.com/dobrishinov/uvk1-app-bench (Apache-2.0 for the bench's own code; the
+  firmware and the bundled apps are F4HWN's, see NOTICE). Releases: `v28` with
+  `radio-emulator-v28.html` and `radio-emulator-v28.zip`.
+- GitHub Pages: Settings -> Pages -> Deploy from a branch, `main`, `/ (root)`. The root `index.html`
+  sends a visitor to `web/` (the split sources: an installable web app that also works offline, its
+  service worker and manifest use relative paths); `.nojekyll` makes Pages serve the files as they are.
+  Online: https://dobrishinov.github.io/uvk1-app-bench/ (and the single file at
+  .../dist/radio-emulator-v28.html).
+- `.github/workflows/tests.yml`: test_all, FSK collisions, the air. The KChat suite's and Thermo's own
+  checks clone this repository and run their tests against `web/`, so a change here can break theirs:
+  run their `tools/ci.sh` / `tests/test_thermo.js` too.

@@ -10,7 +10,8 @@ remove · 5. Several radios on one air · 6. Testing the KChat suite by hand · 
 
 ## 1. Opening it
 
-- Open `dist/radio-emulator-v28.html` in **Chrome or Edge** (Firefox and Safari should work, not
+- Online: https://dobrishinov.github.io/uvk1-app-bench/ (it can be installed as an app and then works offline). Or open
+  `dist/radio-emulator-v28.html` in **Chrome or Edge** (Firefox and Safari should work, not
   tested; watching folders and the serial bridge need Chrome or Edge). One file, everything inside
   (the F4HWN v7.0.0 firmware, the firmware repository's apps, test signals); it works offline.
 - Or serve `web/` (`python3 -m http.server` in it, or GitHub Pages) and install it from the top

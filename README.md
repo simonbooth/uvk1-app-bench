@@ -9,7 +9,9 @@ firmware's own drawing, font and arithmetic code run in a Cortex-M0+
 interpreter; the radio around them (BK4819, flash, keys, sensors, USB, the air)
 is modelled. No install, no server: open one HTML file.
 
-- **Open it:** `dist/radio-emulator-v28.html` in Chrome or Edge (tested;
+**Try it online: [dobrishinov.github.io/uvk1-app-bench](https://dobrishinov.github.io/uvk1-app-bench/)** (installable, works offline after the first visit).
+
+- **Open it:** online (above), or download `dist/radio-emulator-v28.html` and open it in Chrome or Edge (tested;
   Firefox and Safari should work but are not tested; watching folders and the
   serial bridge need Chrome or Edge). Everything (firmware, the repository's 52 apps, test signals) is
   inside it, and it works offline.
