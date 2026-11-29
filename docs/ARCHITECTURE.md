@@ -19,7 +19,8 @@ files run in the page and under Node (the tests `require` them).
 | `services.js` | `SERVICE_INFO` | What each service does and how the bench provides it (System tab). |
 | `extras.js` | `BenchExtras` | GIF encoder, WAV writer, waterfall, build-folder watcher. |
 | `firmware.js` | `FW` | The firmware image (made by `tools/mkfw.py`): segments, the API table address, function symbols. |
-| `apps.js` | `BUNDLED_APPS` | The firmware repository's apps (made by `tools/mkapps.py`). |
+| `apps.js` | `BUNDLED_APPS` | The firmware repository's apps (made by `tools/mkapps.py`): the official catalog offline. |
+| `catinfo.js` | `OFFICIAL_INFO` | The official apps' descriptions, categories, manuals, authors and screens, from UV Studio (made by `tools/mkcatinfo.py`). |
 | `presets.js` | `AIR_PRESETS` | Decoder test signals (made by `tools/mkpresets.py`). |
 | `ui.js` | (the page) | Everything on screen: tabs, the LCD, keys, settings, storage, the frame loop. |
 | `sw.js`, `manifest.json`, icons | | Installing as an app (only when served over http/https). |

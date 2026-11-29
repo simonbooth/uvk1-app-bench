@@ -212,7 +212,7 @@ svg { fill: currentColor; }
 label.btn, .chips button, .seg button, .tabs button, select, input[type=checkbox], input[type=range], label.check, summary { cursor: pointer; }
 .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
-.apps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 2px; max-height: 360px; overflow: auto; scrollbar-width: thin; }
+.apps { list-style: none; padding: 0 10px 0 0; margin: 12px 0 0; display: grid; gap: 2px; max-height: 360px; overflow: auto; scrollbar-width: thin; scrollbar-gutter: stable; }   /* a row's highlight stops 10 px before the scrollbar */
 .apps li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; font-size: 14.5px; }
 .apps li:hover { background: rgba(255, 255, 255, .05); }
 .apps li.running { background: rgba(74, 222, 107, .12); box-shadow: inset 3px 0 0 var(--green); }
@@ -457,3 +457,28 @@ label.off { opacity: .5; }
 @media (max-width: 640px) { .name { display: none; } .radio-no { display: inline-block; } }
 .row-btns .muted { align-self: center; }
 .row-btns .muted b { color: var(--text); font-weight: 600; }
+
+/* Add an app: the catalogs (v29) */
+.cat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.cat-head .seg button { padding: 6px 14px; }
+#catSearch { flex: 1; min-width: 120px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(0, 0, 0, .2); color: var(--text); font: inherit; }
+.apps.cat { max-height: 420px; }
+.apps.cat li { align-items: center; }
+.apps.cat .nm { white-space: normal; }
+.apps.cat .nm b { font-weight: 600; }
+.apps.cat .nm small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+.apps.cat .nm small a { color: var(--amber); }
+.apps .shot, .cat-preview .shot { image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 3px #1d1f22; display: block; }
+.shot-inline { display: block; margin: 8px 0 4px; }
+.apps .iconbtn { width: 34px; padding: 0 !important; display: inline-grid; place-items: center; }
+.apps .iconbtn svg { width: 18px; height: 18px; fill: currentColor; }
+.apps .shotbtn[aria-expanded="true"] { color: var(--amber); border-color: var(--amber); }   /* open: the icon lit, the button as the others */
+.cat-preview { position: fixed; z-index: 60; padding: 10px; border-radius: 12px; background: #1d2b30; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); pointer-events: none; }
+.cat-preview span { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; text-align: center; }
+.apps .tag { font-size: 12px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 640px) { #tsep2 { display: none; } .shot-inline .shot { width: 100%; height: auto; } }
+
+/* the version and the repository, always there, quietly (bottom left) */
+.ver { position: fixed; left: 12px; bottom: 8px; z-index: 5; font-size: 12px; color: var(--muted); opacity: .55; text-decoration: none; }
+.ver:hover, .ver:focus-visible { opacity: 1; color: var(--amber); }
+@media (max-width: 640px) { .ver { position: static; display: block; text-align: center; margin: 4px 0 calc(14px + env(safe-area-inset-bottom, 0px)); } }

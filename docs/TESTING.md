@@ -16,7 +16,7 @@ needs Python with Playwright and Chromium.
 | `node tests/test_serial.js` | KISS TNC sends decoded APRS frames on USB as KISS | `KISS frames` > 0, calls and text |
 | `node tests/test_sms.js SMSforfun.app` | SMS for fun (github.com/tazepic/SMS-for-fun) both ways with ACK | both screens show the message and `OK` |
 | `node tests/test_sms_timing.js SMSforfun.app` | the same with one radio lagging or in bursts | `slow` fails (as expected), `realtime` and `bursts` get `BA` |
-| `python3 tests/e2e_browser.py --html dist/radio-emulator-v28.html [--chrome PATH] [--elf F.elf] [--user-app X.app] [--sms SMSforfun.app]` | the page end to end: boot, launch, EXIT, power cycle and resume, a crash, remove, install/export, ELF, colours, GIF, KISS view, WAV, profiler, folder watcher, two radios with separate flash, Beam and SMS between tabs, no page errors | `N passed, 0 failed` |
+| `python3 tests/e2e_browser.py --html dist/radio-emulator-v29.html [--chrome PATH] [--elf F.elf] [--user-app X.app] [--sms SMSforfun.app]` | the page end to end: boot, launch, EXIT, power cycle and resume, a crash, remove, install/export, ELF, colours, GIF, KISS view, WAV, profiler, folder watcher, two radios with separate flash, Beam and SMS between tabs, no page errors | `N passed, 0 failed` |
 
 ## Against the repository's own tool (needs a built firmware checkout)
 

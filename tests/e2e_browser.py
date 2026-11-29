@@ -43,9 +43,34 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(2500)
 
         n = await pg.evaluate("bench.env.flash.apps().length")
-        check("boot: the repository's apps are installed", n >= 50, f"{n} apps")
+        check("boot: a new radio holds no apps", n == 0, f"{n} apps")
+        await pg.wait_for_timeout(4000)                       # the official catalog: GitHub, or the list built in
+        rows = await pg.locator("#catalog li:not(.empty)").count()
+        check("catalog: the official apps listed", rows >= 50, (await pg.inner_text("#catNote"))[:90] + f" - {rows} apps")
+        await pg.fill("#catSearch", "SystemInfo"); await pg.wait_for_timeout(200)
+        await pg.locator("#catalog li button[data-cat-i]").first.click(); await pg.wait_for_timeout(1500)
+        await pg.fill("#catSearch", "")
+        check("catalog: install an official app", await pg.evaluate("!!bench.env.flash.findByName('SystemInfo')"))
+        async with pg.expect_download() as d: await pg.locator("#catalog button[data-dl-i]").first.click()
+        dl = await d.value
+        check("catalog: download an app as a .app file", open(await dl.path(), "rb").read(4) == b"FAP1" and dl.suggested_filename.endswith(".app"), dl.suggested_filename)
+        await pg.locator("#catalog .shotbtn").first.hover(); await pg.wait_for_timeout(300)
+        check("catalog: an app's screen on hover", await pg.evaluate("!document.getElementById('catPreview').hidden"))
+        await pg.mouse.move(5, 300)
+        for nm in ("AF Spectro", "KISS TNC", "Beacon", "Beam"): await pg.evaluate(f"bench.addBuiltIn({nm!r})")
+        await pg.click("#catTabs button[data-cat=community]"); await pg.wait_for_timeout(5000)
+        crow = await pg.locator("#catalog li").count()
+        note = await pg.inner_text("#catNote")
+        if "Offline" in note: print("SKIP catalog: community (offline)")
+        else:
+            await pg.fill("#catSearch", "Thermo"); await pg.wait_for_timeout(200)
+            await pg.locator("#catalog li button[data-cat-i]").first.click(); await pg.wait_for_timeout(4000)
+            await pg.fill("#catSearch", "")
+            check("catalog: the community apps listed and one installed (SHA-256 checked)", crow >= 5 and await pg.evaluate("!!bench.env.flash.findByName('Thermo')"), f"{crow} apps")
+        await pg.click("#catTabs button[data-cat=official]")
         check("boot: main screen", "Main screen" in await pg.inner_text("#under"))
         check("radio number", (await pg.inner_text("#radioNo")) == "Radio 1")
+        check("the version and the repository at the bottom left", "v29" in await pg.inner_text("#verTag") and "github.com/dobrishinov/uvk1-app-bench" in await pg.get_attribute("#verTag", "href"))
 
         await run_app(pg, "SystemInfo"); await pg.wait_for_timeout(1500)
         check("launch an app", "SystemInfo running" in await pg.inner_text("#under"))
@@ -125,6 +150,7 @@ async def main():
         pg2 = await ctx.new_page(); pg2.on("pageerror", lambda e: errs.append(str(e)))
         await pg2.goto(URL); await pg2.wait_for_timeout(2500)
         check("a second tab is Radio 2", (await pg2.inner_text("#radioNo")) == "Radio 2")
+        for nm in ("Beacon", "Beam"): await pg2.evaluate(f"bench.addBuiltIn({nm!r})")
         await pg2.evaluate("bench.env.flash.remove(bench.env.flash.findByName('Beacon').slot)"); await pg2.wait_for_timeout(1200)
         check("each radio has its own flash", await pg.evaluate("!!bench.env.flash.findByName('Beacon')") and not await pg2.evaluate("!!bench.env.flash.findByName('Beacon')"))
 

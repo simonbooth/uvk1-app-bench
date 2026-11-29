@@ -1,5 +1,18 @@
 # Changelog
 
+**v29**: apps come from the catalogs UV Studio shows. A new radio holds no apps (up to v28 all of the
+firmware repository's apps were installed at the first start). **Apps -> Add an app** has two lists:
+**Official** - the firmware's own apps for v7.0.0, read from the firmware repository's
+`archive/apps/v7.0.0/` on GitHub (the copies built into the page offline) - and **Community** - the apps of
+armel/fusion-community's `apps.json`, with version, date, author, description and a source link; the
+official apps with UV Studio's description, category, author and manual link (web/catinfo.js, made by
+tools/mkcatinfo.py); every app's screen behind a picture button (hover: a large picture; click: under the row); a download
+button after Install that saves the app as a `.app` file; a file is checked against the catalog's SHA-256. Install, Update (an older version in the
+radio is replaced), Installed, or "needs newer firmware" for an app whose API level the bench's firmware
+does not have; a search box; the lists kept for offline use. The page shows its version and a link to
+the repository at the bottom left. The top bar: the picture button before the
+GIF button, and a divider after the sound button (installing the bench and help stand apart).
+
 **v28**: saved files carry the date and time in their names: `KChat-2026-11-27_15-42-07.png`, the
 same for the GIF and `received-434.50000MHz-2026-11-27_15-42-07.wav` (local time; before, every picture
 of an app had the same name). The GIF button's tip says what it always did: it records until you press it

@@ -21,6 +21,8 @@
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2zM18.5 6a8.5 8.5 0 0 1 0 12l-1.4-1.4a6.5 6.5 0 0 0 0-9.2z"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M15.6 9.4l1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4-2-2-2 2-1.4-1.4 2-2z"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zm3 4a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></symbol>
+  <symbol id="i-picture" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18.5l5.5-5.5 3.5 3.5 2.5-2.5 4.5 4.5z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 4h2v8.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"/></symbol>
   <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm-1 11h2v2h-2zm1-9a3.5 3.5 0 0 1 2.2 6.2c-.7.6-1.2 1-1.2 1.8h-2c0-1.6.9-2.4 1.6-3A1.5 1.5 0 1 0 10.5 9.5h-2A3.5 3.5 0 0 1 12 6z"/></symbol>
@@ -41,9 +43,9 @@
   </button>
   <div class="pill" id="pill" aria-live="polite"><span class="dot" id="pillDot"></span><span id="pillText">Starting</span></div>
   <div class="tools">
-    <!-- the screen's two buttons together (record a GIF, save a picture), a divider, then the radio's: speed, pause, power, sound; help last -->
-    <button class="icon rec" id="rec" aria-label="Record a GIF" aria-pressed="false" data-tip="Record the screen as an animated GIF (R); press again to save it (at most 2 minutes: then it is saved by itself)"><svg><use href="#i-rec"/></svg></button>
+    <!-- the screen's two buttons together (save a picture, record a GIF), a divider, the radio's (speed, pause, power, sound), a divider, then installing the bench and help -->
     <button class="icon accent" id="shot" aria-label="Save a screenshot" data-tip="Save the radio screen as a PNG (Ctrl+S)"><svg><use href="#i-camera"/></svg></button>
+    <button class="icon rec" id="rec" aria-label="Record a GIF" aria-pressed="false" data-tip="Record the screen as an animated GIF (R); press again to save it (at most 2 minutes: then it is saved by itself)"><svg><use href="#i-rec"/></svg></button>
     <span class="tsep" aria-hidden="true"></span>
     <div class="seg" id="speed" role="radiogroup" aria-label="Speed" data-tip="How fast the radio's time runs. Sound plays at 1× only.">
       <button role="radio" data-speed="1" aria-checked="true">1×</button>
@@ -53,6 +55,7 @@
     <button class="icon" id="pause" aria-label="Pause" data-tip="Pause the radio: its time stops (P)"><svg><use href="#i-pause"/></svg></button>
     <button class="icon" id="power" aria-label="Power off and on" data-tip="Switch the radio off and on: tests how an app comes back"><svg><use href="#i-power"/></svg></button>
     <button class="icon" id="sound" aria-label="Sound" aria-pressed="false" data-tip="Sound on or off: tones, received audio, FM"><svg><use href="#i-mute"/></svg></button>
+    <span class="tsep" id="tsep2" aria-hidden="true"></span>
     <button class="icon" id="install" hidden aria-label="Install as an app" data-tip="Install the bench as an app: its own window, works offline"><svg><use href="#i-install"/></svg></button>
     <button class="icon" id="help" aria-label="Help and keys" data-tip="Keys and quick help (?)"><svg><use href="#i-help"/></svg></button>
   </div>
@@ -128,10 +131,19 @@
         <p class="hint">Run one here, or on the radio: MENU, then ▲ ▼ and MENU. Drop .app files anywhere on the page to install them.</p>
         <ol class="apps" id="apps"></ol>
       </div>
-      <details class="card fold">
-        <summary><h2>Add a bundled app</h2><span class="muted">the firmware repository's apps</span></summary>
-        <p class="hint">Every app of the F4HWN firmware repository, to install again after removing one. Your own apps: Install, or watch their build folder (Dev).</p>
-        <div class="chips" id="library"></div>
+      <details class="card fold" id="catalogCard" open>
+        <summary><h2>Add an app</h2><span class="muted">the catalogs UV Studio shows: official and community</span></summary>
+        <div class="cat-head">
+          <div class="seg" role="radiogroup" aria-label="Catalog" id="catTabs">
+            <button role="radio" aria-checked="true" data-cat="official" data-tip="The firmware's own apps, for the firmware the bench runs">Official</button>
+            <button role="radio" aria-checked="false" data-cat="community" data-tip="Apps shared by their authors (not reviewed by F4HWN)">Community</button>
+          </div>
+          <input type="search" id="catSearch" placeholder="Search" aria-label="Search the catalog">
+          <button class="btn" id="catRefresh" data-tip="Read the catalog again from GitHub">Refresh</button>
+        </div>
+        <p class="hint" id="catNote"></p>
+        <ol class="apps cat" id="catalog"></ol>
+        <div class="cat-preview" id="catPreview" hidden></div>
       </details>
       <details class="card fold">
         <summary><h2>Flash memory</h2><span class="muted">load, save or erase the whole flash</span></summary>
@@ -431,8 +443,10 @@
     </section>
   </div>
 </dialog>
+<a class="ver" id="verTag" href="https://github.com/dobrishinov/uvk1-app-bench" target="_blank" rel="noopener" data-tip="The bench's source, guide and releases on GitHub">UV-K1 app bench v29 · GitHub</a>
 <script src="firmware.js"></script>
 <script src="apps.js"></script>
+<script src="catinfo.js"></script>
 <script src="presets.js"></script>
 <script src="cpu.js"></script>
 <script src="elf.js"></script>

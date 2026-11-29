@@ -11,9 +11,9 @@ is modelled. No install, no server: open one HTML file.
 
 **Try it online: [dobrishinov.github.io/uvk1-app-bench](https://dobrishinov.github.io/uvk1-app-bench/)** (installable, works offline after the first visit).
 
-- **Open it:** online (above), or download `dist/radio-emulator-v28.html` and open it in Chrome or Edge (tested;
+- **Open it:** online (above), or download `dist/radio-emulator-v29.html` and open it in Chrome or Edge (tested;
   Firefox and Safari should work but are not tested; watching folders and the
-  serial bridge need Chrome or Edge). Everything (firmware, the repository's 52 apps, test signals) is
+  serial bridge need Chrome or Edge). Everything (firmware, the firmware repository's apps, test signals) is
   inside it, and it works offline.
 - **Develop with it:** the Dev tab watches your app's build folder, installs
   and restarts each new build, and names your functions in faults and in the
@@ -37,7 +37,7 @@ KLink, KRelay) and [Thermo](https://github.com/dobrishinov/uvk1-thermo).
 
 | Tab | What is there |
 |---|---|
-| Apps | The apps in the radio's flash: run, save as `.app`, remove, install (button or drop a file); the repository's apps to install again; load, save or erase the whole 2 MiB flash image. |
+| Apps | The apps in the radio's flash (a new radio holds none): run, save as `.app`, remove, install (button or drop a file). **Add an app**: the catalogs UV Studio shows - **Official** (the firmware's own apps for v7.0.0, read from GitHub, with UV Studio's descriptions; the built-in copies offline) and **Community** (armel/fusion-community: version, date, author, description, screen; SHA-256 checked) - with Install / Update, a download button for the `.app` file, and "needs newer firmware" for apps the bench's firmware cannot run. Load, save or erase the whole flash |
 | Air | A waterfall around the tuned frequency (click to tune), stations to receive (APRS, AIS, POCSAG, ACARS, ATIS, DSC, EPIRB from the repository's decoder test models; CW, DTMF, tone, carrier, an audio file, the microphone) with level, CTCSS/DCS and modulation, the radios in other tabs, broadcast FM stations, a WAV recording of what the receiver hears. |
 | Radio | Model (keys, nav_dir), backlight timeout, the firmware's screen saver (SetSav: OFF, LOGO, LOGO+, MATRIX), FSK noise (false syncs), callsign, battery, resume at power-on; screen colours (UV Studio's grey and orange, olive), pixel grid, inverted, smooth screen changes; speaker; the VFO (frequencies, offset, reverse, FM/AM/USB, wide/narrow, CTCSS/DCS on RX and TX, power, TX allowed); memory channels and scan lists. |
 | Sensors | The MCU temperature sensor (room temperature, the radio's self-heating, noise, start as if on for N minutes) and a GPS position. |
@@ -85,7 +85,7 @@ with damaged memory.
 ```
 web/      the bench as separate files (index.html, style.css, *.js, sw.js, manifest, icons)
 dist/     the single-file build: radio-emulator-vNN.html
-tools/    mkfw.py (firmware image), mkapps.py (bundled apps), mkpresets.py (test signals),
+tools/    mkfw.py (firmware image), mkapps.py (bundled apps), mkcatinfo.py (official app cards), mkpresets.py (test signals),
           bundle.py (web/ -> one HTML), make_refs.py (reference screens), fuzz_gen.py (CPU cases)
 tests/    node and browser tests (see docs/TESTING.md)
 docs/     USER-GUIDE.md (+ .bg.md), ARCHITECTURE.md, TESTING.md, HANDOFF.md, CHANGELOG.md
@@ -102,7 +102,7 @@ pip install pyelftools
 python3 tools/mkfw.py --repo fw         # web/firmware.js
 python3 tools/mkapps.py --repo fw       # web/apps.js
 python3 tools/mkpresets.py --repo fw    # web/presets.js (from the repository's app_screenshot.py test models)
-python3 tools/bundle.py dist/radio-emulator-v28.html
+python3 tools/bundle.py dist/radio-emulator-v29.html
 ```
 
 The bench was built and checked with firmware commit `11035b83` (18 Nov 2026,

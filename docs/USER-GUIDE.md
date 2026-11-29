@@ -11,7 +11,7 @@ remove · 5. Several radios on one air · 6. Testing the KChat suite by hand · 
 ## 1. Opening it
 
 - Online: https://dobrishinov.github.io/uvk1-app-bench/ (it can be installed as an app and then works offline). Or open
-  `dist/radio-emulator-v28.html` in **Chrome or Edge** (Firefox and Safari should work, not
+  `dist/radio-emulator-v29.html` in **Chrome or Edge** (Firefox and Safari should work, not
   tested; watching folders and the serial bridge need Chrome or Edge). One file, everything inside
   (the F4HWN v7.0.0 firmware, the firmware repository's apps, test signals); it works offline.
 - Or serve `web/` (`python3 -m http.server` in it, or GitHub Pages) and install it from the top
@@ -41,7 +41,7 @@ files carry the app's name and the date and time, as `KChat-2026-11-27_15-42-07.
 
 | Tab | What you do there |
 |---|---|
-| **Apps** | The apps in the radio's flash: run, save as `.app`, remove, install (the button or drop a file); the repository's apps to install again; load, save or erase the whole 2 MiB flash image |
+| **Apps** | The apps in the radio's flash (a new radio holds none): run, save as `.app`, remove, install (button or drop a file). **Add an app**: the catalogs UV Studio shows - **Official** (the firmware's own apps for v7.0.0, read from GitHub, the built-in copies offline) and **Community** (armel/fusion-community: version, date, author, description, screen; SHA-256 checked) - with Install / Update, a download button for the `.app` file, and "needs newer firmware" for apps the bench's firmware cannot run. Load, save or erase the whole flash |
 | **Air** | A waterfall around the tuned frequency (click to tune); stations to receive (APRS, AIS, POCSAG, ACARS, ATIS, DSC, EPIRB, CW, DTMF, tones, a carrier, an audio file, the microphone) with level, CTCSS/DCS and modulation; the radios in other tabs; broadcast FM; a WAV recording of what the receiver hears |
 | **Radio** | The model, backlight, screen saver, **FSK noise** (false syncs), **callsign** (the boot message), **battery**, resume at power-on; screen colours, pixel grid; speaker; **the VFO** (frequency, offset, FM/AM/USB, **wide/narrow**, CTCSS/DCS, power, TX allowed); memory channels, scan lists |
 | **Sensors** | The MCU temperature sensor (room temperature, self-heating, noise) and a GPS position |
@@ -76,7 +76,7 @@ files carry the app's name and the date and time, as `KChat-2026-11-27_15-42-07.
 
 1. Open 3-6 tabs (windows side by side). In each: Radio tab → a different callsign (LZ1AA,
    LZ2BB, ...); the same VFO frequency (434.500) and bandwidth.
-2. Apps tab → install `KChat.app` → Run, in each.
+2. Apps tab → **Add an app** → Community → KChat → Install (or install `KChat.app` from a file) → Run, in each.
 3. Write on one (digit keys, Enter sends), watch the others: the message, the tones, the LEDs, the
    sender's check. Try GROUP DELIVERY ALL / ONE / OFF in the settings (Enter on an empty line).
 4. Radio tab → FSK noise: watch NEVER ENDED in the statistics and that messages still arrive.
@@ -155,3 +155,24 @@ stands in for (up to about 64 bytes). Keep **240 bytes or more**. An app that go
 RAM stops here with "stack overflow into the firmware RAM"; on a radio it would silently overwrite the
 firmware's variables (the first ones: a K5Viewer buffer, then `gAssetsDelta`, where the firmware finds its
 fonts and icons - a screen of squares until a restart).
+
+## The catalogs (v29)
+
+A new radio holds no apps. **Apps → Add an app** lists what UV Studio lists:
+
+- **Official:** the firmware's own apps for F4HWN v7.0.0 (the firmware the bench runs), read from the
+  firmware repository's `archive/apps/v7.0.0/` on GitHub, with UV Studio's description, category,
+  author and manual link for each. Offline, the list read last time, or the copies built into the page.
+- **Community:** the apps their authors share through armel/fusion-community (`apps.json`): version,
+  date, author, description, a picture of the screen, a link to the source. A downloaded file is checked
+  against the catalog's SHA-256 before it is installed. Community apps are not reviewed by F4HWN.
+
+The picture button on a row shows the app's screen: hover over it for a large picture, or click it to
+keep the picture open under the row (on a phone, tap). The download button after Install saves the app
+as a `.app` file (to put it on a radio with UV Studio, or to keep it).
+
+Each row says **Install**, **Update** (an older version is in the radio: it is replaced) or **Installed**
+(install it again), or **needs newer firmware** when the app asks for an app API the bench's firmware
+does not have. **Refresh** reads the catalog again; GitHub keeps it in a cache for about 5 minutes, and
+lets a browser list the official folder 60 times an hour. The lists are kept in this browser for offline
+use.

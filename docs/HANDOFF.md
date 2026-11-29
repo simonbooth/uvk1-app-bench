@@ -15,8 +15,8 @@ its own hand-off.
   text, code, comments, docs) stays in **English**.
 - **Deliverables:** every new version of the page is a single HTML file named
   `radio-emulator-vNN.html` plus a zip of the split sources
-  (`radio-emulator-vNN.zip`). The current version is **v28**; the next one is
-  v29. A change that is only a test, with no change to the product, gets no
+  (`radio-emulator-vNN.zip`). The current version is **v29**; the next one is
+  v30. A change that is only a test, with no change to the product, gets no
   new version.
 - **Way of working he expects:** precise, checked answers; audits before
   claiming something works; reproduce a reported bug before fixing it, then
@@ -41,10 +41,11 @@ node tests/test_all.js                     # quick health check
 Work in `web/` (separate files, open `web/index.html` directly or serve it),
 then `python3 tools/bundle.py dist/radio-emulator-vNN.html` (remove the old
 file). When the version changes: the cache name in `web/sw.js`, the file name in
-README, docs/USER-GUIDE.md / .bg.md, docs/TESTING.md and the root `index.html`
+README, docs/USER-GUIDE.md / .bg.md, docs/TESTING.md, the version at the bottom left of the page
+(`#verTag` in web/index.html), the root `index.html`
 (it opens `web/`, so only if that changes), docs/CHANGELOG.md.
 
-## What exists (v28)
+## What exists (v29)
 
 See README.md for the feature list and docs/ARCHITECTURE.md for the design.
 In short: Thumb CPU checked against Unicorn; the loader and 101 services of
@@ -94,13 +95,28 @@ hardware does, not what the datasheet implies) that cost time (do not repeat)
 ## Published
 
 - The repository: github.com/dobrishinov/uvk1-app-bench (Apache-2.0 for the bench's own code; the
-  firmware and the bundled apps are F4HWN's, see NOTICE). Releases: `v28` with
-  `radio-emulator-v28.html` and `radio-emulator-v28.zip`.
+  firmware and the bundled apps are F4HWN's, see NOTICE). Releases: `v29` with
+  `radio-emulator-v29.html` and `radio-emulator-v29.zip` (v28 before it).
 - GitHub Pages: Settings -> Pages -> Deploy from a branch, `main`, `/ (root)`. The root `index.html`
   sends a visitor to `web/` (the split sources: an installable web app that also works offline, its
   service worker and manifest use relative paths); `.nojekyll` makes Pages serve the files as they are.
   Online: https://dobrishinov.github.io/uvk1-app-bench/ (and the single file at
-  .../dist/radio-emulator-v28.html).
+  .../dist/radio-emulator-v29.html).
 - `.github/workflows/tests.yml`: test_all, FSK collisions, the air. The KChat suite's and Thermo's own
   checks clone this repository and run their tests against `web/`, so a change here can break theirs:
   run their `tools/ci.sh` / `tests/test_thermo.js` too.
+
+## The catalogs (v29)
+
+`ui.js`, section "Add an app": the official list from GitHub's API
+(`repos/armel/uv-k1-k5v3-firmware-custom/contents/archive/apps/v7.0.0`, 60 requests an hour without a
+token) and the files from raw.githubusercontent.com, read and parsed in the page; the community list from
+`raw.githubusercontent.com/armel/fusion-community/main/apps.json` (format 1: id, name, version, file,
+sha256, api, author, description, published, screen = 1024 bytes of LCD in base64, source). Both are kept
+in IndexedDB (`catalog-official`, `catalog-community`); offline the official list falls back to
+`BUNDLED_APPS`. Update = remove the installed copy (matched by name) and install the new one. An app with
+an API level above the firmware's (`radio.apiLevel`, 4) gets "needs newer firmware". The official cards' text and screens come from UV Studio's code: refresh them with
+`python3 tools/mkcatinfo.py <clone of armel/armel.github.io>/uvstudio` (web/catinfo.js). When the bench's
+firmware changes, change `CAT_FW`. A new radio starts empty (v29); tests install what they need with
+`bench.addBuiltIn(name)`. UV Studio's own catalog code (for comparison): armel/armel.github.io,
+`uvstudio/js/app-catalog.js`.

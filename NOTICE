@@ -7,4 +7,6 @@ Included third-party material:
 - The F4HWN firmware image (web/firmware.js) and the firmware repository's apps (web/apps.js):
   github.com/armel/uv-k1-k5v3-firmware-custom, Apache-2.0.
 - The decoder test signals (web/presets.js): built from that repository's test models.
-- The screen colour sets: from armel's UV Studio, Apache-2.0.
+- The screen colour sets, and the official apps' descriptions, categories, manual links, authors and
+  screens shown in the catalog (web/catinfo.js, made by tools/mkcatinfo.py): from armel's UV Studio
+  (armel.github.io/uvstudio), Apache-2.0.

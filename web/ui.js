@@ -435,7 +435,7 @@
           <button data-save="${h.slot}" data-tip="Download as ${esc(h.name)}.app, with its saved settings">Save</button>
           <button data-del="${h.slot}" aria-label="Remove" data-tip="Remove from the radio">✕</button>
         </span></li>`).join('')
-      : '<li class="empty">The flash holds no apps: install some.</li>';
+      : '<li class="empty">No apps in the radio yet: add one below (Official or Community), install a .app file, or drop one on the page.</li>';
   }
   $('apps').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -453,6 +453,7 @@
       flash.remove(slot);
       if (radio.mode === 'menu') radio.drawHost();
       renderApps();
+      if (cat.official || cat.community) renderCatalog();
     }
   });
   function install(bytes, from) {
@@ -461,16 +462,187 @@
       addLog('install', `${app.name} ${app.version} installed in slot ${slot + 1}` + (from ? ' from ' + from : ''));
       if (radio && radio.mode === 'menu') radio.drawHost();
       renderApps();
+      if (cat.official || cat.community) renderCatalog();
       return slot;
     } catch (e) { setStatus(e.message, true); return -1; }
   }
   function b64bytes(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-  (globalThis.BUNDLED_APPS || []).forEach((a) => {
-    const b = document.createElement('button');
-    b.textContent = a.name;
-    b.dataset.tip = `Install ${a.name} ${a.ver} (again)`;
-    b.addEventListener('click', () => install(b64bytes(a.data)));
-    $('library').appendChild(b);
+  // ---- Add an app: the catalogs UV Studio shows ----
+  // Official: the firmware repository's archive/apps/v<firmware>/ (listed through GitHub's API, the files
+  // from raw.githubusercontent.com), for the firmware the bench runs. Community: armel/fusion-community's
+  // apps.json. Both are read from GitHub when online and kept in this browser; offline, the official list
+  // falls back to the apps built into the page.
+  const CAT_FW = 'v7.0.0';                               // the firmware image the bench runs
+  const CAT_OFFICIAL_API = `https://api.github.com/repos/armel/uv-k1-k5v3-firmware-custom/contents/archive/apps/${CAT_FW}?ref=main`;
+  const CAT_OFFICIAL_RAW = `https://raw.githubusercontent.com/armel/uv-k1-k5v3-firmware-custom/main/archive/apps/${CAT_FW}/`;
+  const CAT_COMMUNITY = 'https://raw.githubusercontent.com/armel/fusion-community/main';
+  const cat = { tab: 'official', official: null, community: null, state: {}, busy: {} };
+  function verCmp(a, b) {                                // 1.10 > 1.9; non-numbers last
+    const pa = String(a).split(/[^0-9]+/).filter(Boolean).map(Number), pb = String(b).split(/[^0-9]+/).filter(Boolean).map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+    return 0;
+  }
+  function catApiLevel() { return (radio && radio.apiLevel) || 4; }
+  function catInstalled(name) {                          // the installed copy of an app, by its name
+    const low = String(name).toLowerCase();
+    return flash.apps().find((h) => h.name.toLowerCase() === low) || null;
+  }
+  async function sha256hex(bytes) {
+    if (!(globalThis.crypto && crypto.subtle)) return null;
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(d, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function builtInOfficial() {
+    return (globalThis.BUNDLED_APPS || []).map((a) => {
+      let h = null; try { h = parseApp(b64bytes(a.data)); } catch (e) { /* skip */ }
+      return { name: a.name, version: a.ver, api: h ? h.apiMin : 3, size: Math.round(a.data.length * 3 / 4), builtIn: true, bytes: () => b64bytes(a.data) };
+    });
+  }
+  async function readOfficial(force) {
+    cat.state.official = 'loading'; renderCatalog();
+    try {
+      const r = await fetch(CAT_OFFICIAL_API, { cache: force ? 'no-cache' : 'default' });
+      if (!r.ok) throw new Error('GitHub ' + r.status + (r.status === 403 ? ' (its hourly limit: try again later)' : ''));
+      const files = (await r.json()).filter((f) => /\.app$/i.test(f.name));
+      const out = [], queue = files.slice();
+      const worker = async () => { for (let f; (f = queue.shift());) {
+        try {
+          const b = new Uint8Array(await (await fetch(CAT_OFFICIAL_RAW + encodeURIComponent(f.name))).arrayBuffer());
+          const h = parseApp(b);
+          out.push({ name: h.name, version: h.version, api: h.apiMin, size: b.length, file: f.name, data: b });
+        } catch (e) { /* a file that is not an app: left out */ }
+      } };
+      await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+      out.sort((a, b) => a.name.localeCompare(b.name));
+      cat.official = { apps: out, read: new Date().toISOString(), from: 'github' };
+      db.set('catalog-official', { apps: out.map((a) => ({ ...a, data: Array.from(a.data) })), read: cat.official.read });
+      cat.state.official = 'ok';
+    } catch (e) {
+      const kept = await db.get('catalog-official');
+      if (kept && kept.apps) { cat.official = { apps: kept.apps.map((a) => ({ ...a, data: new Uint8Array(a.data) })), read: kept.read, from: 'kept' }; }
+      else cat.official = { apps: builtInOfficial(), read: null, from: 'builtin' };
+      cat.state.official = 'offline'; cat.err = e.message;
+    }
+    renderCatalog();
+  }
+  async function readCommunity(force) {
+    cat.state.community = 'loading'; renderCatalog();
+    try {
+      const r = await fetch(CAT_COMMUNITY + '/apps.json', { cache: force ? 'no-cache' : 'default' });
+      if (!r.ok) throw new Error('GitHub ' + r.status);
+      const j = await r.json();
+      const apps = (j.apps || []).filter((a) => a && a.name && a.file).sort((a, b) => String(b.published || '').localeCompare(String(a.published || '')));
+      cat.community = { apps, read: new Date().toISOString(), updated: j.updated, from: 'github' };
+      db.set('catalog-community', { apps, read: cat.community.read, updated: j.updated });
+      cat.state.community = 'ok';
+    } catch (e) {
+      const kept = await db.get('catalog-community');
+      cat.community = kept ? { ...kept, from: 'kept' } : { apps: [], from: 'none' };
+      cat.state.community = 'offline'; cat.err = e.message;
+    }
+    renderCatalog();
+  }
+  const catId = (s) => String(s).replace(/\.app$/i, '').replace(/[^a-z0-9]/gi, '').toLowerCase();   // as UV Studio
+  function catInfo(a) {                                  // what a card shows, for either catalog
+    if (cat.tab === 'community') return { desc: a.description, author: a.author, when: a.published ? new Date(a.published).toLocaleDateString() : '',
+      fw: a.firmware, link: a.source, linkText: 'source', screen: a.screen, cat: a.category };
+    const o = (globalThis.OFFICIAL_INFO || {})[catId(a.file || a.name)] || {};
+    return { desc: o.desc, author: o.author, cat: o.cat, link: o.manual, linkText: 'manual', screen: o.screen, fw: a.builtIn ? 'built in' : CAT_FW };
+  }
+  function catScreen(b64, scale) {                       // an app's screen: 128 x 64, 8 rows of 128 column bytes
+    try {
+      const px = b64bytes(b64); if (px.length < 1024) return '';
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const g = c.getContext('2d'), im = g.createImageData(128, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+        const on = (px[(y >> 3) * 128 + x] >> (y & 7)) & 1, o = (y * 128 + x) * 4;
+        im.data[o] = on ? 40 : 226; im.data[o + 1] = on ? 36 : 222; im.data[o + 2] = on ? 56 : 236; im.data[o + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return `<img class="shot" alt="The app's screen" width="${128 * scale}" height="${64 * scale}" src="${c.toDataURL()}">`;
+    } catch (e) { return ''; }
+  }
+  function renderCatalog() {
+    const tab = cat.tab, data = cat[tab], st = cat.state[tab], q = ($('catSearch').value || '').trim().toLowerCase();
+    $('catTabs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cat === tab)));
+    let note = '';
+    if (st === 'loading') note = 'Reading the catalog from GitHub...';
+    else if (tab === 'official') {
+      note = `The firmware's own apps for F4HWN ${CAT_FW}, the firmware this bench runs` + (data && data.from === 'github' ? ', read from GitHub now.'
+        : data && data.from === 'kept' ? `; offline: the list read on ${new Date(data.read).toLocaleString()}.` : '; offline: the apps built into the page.');
+    } else {
+      note = 'Shared by their authors and listed in UV Studio\'s Community tab: not reviewed by F4HWN. An app runs native code with the radio\'s transmitter in reach: install only what you trust.'
+        + (data && data.updated ? ` Catalog updated ${new Date(data.updated).toLocaleDateString()}.` : '') + (st === 'offline' ? (data && data.apps.length ? ' Offline: the list kept in this browser.' : ' Offline: not read yet.') : '');
+    }
+    if (st === 'offline' && cat.err) note += ` (${cat.err})`;
+    $('catNote').textContent = note;
+    const apps = ((data && data.apps) || []).filter((a) => !q || [a.name, a.author, a.description, a.category].some((x) => x && String(x).toLowerCase().includes(q)));
+    const api = catApiLevel();
+    $('catalog').innerHTML = apps.length ? apps.map((a, i) => {
+      const have = catInstalled(a.name), newer = have && verCmp(a.version, have.version) > 0, tooNew = a.api > api;
+      const key = tab + ':' + a.name, busy = cat.busy[key];
+      const btn = tooNew ? `<span class="tag" data-tip="It needs app API ${a.api}; the bench's firmware has ${api}">needs newer firmware</span>`
+        : busy ? '<span class="tag">...</span>'
+        : have && !newer ? `<button data-cat-i="${i}" data-tip="Installed (${esc(have.version)}): install again">Installed</button>`
+        : `<button class="run" data-cat-i="${i}" data-tip="${newer ? `Update ${esc(have.version)} -> ${esc(a.version)}` : `Install ${esc(a.name)} ${esc(a.version)}`}">${newer ? 'Update' : 'Install'}</button>`;
+      const info = catInfo(a), meta = [info.cat && esc(info.cat), info.author && 'by ' + esc(info.author), info.when, info.fw && esc(info.fw)].filter(Boolean).join(' · ');
+      const open = cat.open === key;
+      return `<li class="${open ? 'open' : ''}">
+        <span class="nm"><b>${esc(a.name)}</b><span class="v">${esc(a.version)}</span>
+        <small>${meta}${info.desc ? ' - ' + esc(info.desc) : ''}${info.link ? ` · <a href="${esc(info.link)}" target="_blank" rel="noopener">${info.linkText}</a>` : ''}</small>
+        ${open && info.screen ? `<span class="shot-inline">${catScreen(info.screen, 2)}</span>` : ''}</span>
+        <span class="acts">${info.screen ? `<button class="iconbtn shotbtn" data-shot-i="${i}" aria-label="The app's screen" aria-expanded="${open}"><svg><use href="#i-picture"/></svg></button>` : ''}${btn}${tooNew ? '' : `<button class="iconbtn" data-dl-i="${i}" aria-label="Download ${esc(a.name)}.app" data-tip="Download ${esc(a.name)} ${esc(a.version)} as a .app file"><svg><use href="#i-download"/></svg></button>`}</span></li>`;
+    }).join('') : `<li class="empty">${st === 'loading' ? 'Reading...' : q ? 'Nothing matches.' : 'No apps here.'}</li>`;
+    cat.shown = apps;
+  }
+  async function catBytes(a) {                         // an app's file from its catalog (community: checked by SHA-256)
+    let bytes = a.data ? (a.data instanceof Uint8Array ? a.data : new Uint8Array(a.data)) : a.bytes ? a.bytes() : null;
+    if (bytes) return bytes;
+    const r = await fetch(CAT_COMMUNITY + '/' + a.file.split('/').map(encodeURIComponent).join('/'), { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status === 404 ? 'it was removed from the catalog' : 'GitHub ' + r.status);
+    bytes = new Uint8Array(await r.arrayBuffer());
+    if (a.sha256) { const h = await sha256hex(bytes); if (h && h !== a.sha256) throw new Error('the file does not match the catalog (SHA-256)'); }
+    return bytes;
+  }
+  async function catDownload(a) {
+    try { download(new Blob([await catBytes(a)]), String(a.file ? a.file.split('/').pop() : a.name + '.app').replace(/[^\w.-]+/g, '_')); }
+    catch (e) { setStatus(`${a.name}: ${e.message}`, true); }
+  }
+  async function catInstall(a) {
+    const key = cat.tab + ':' + a.name; cat.busy[key] = true; renderCatalog();
+    try {
+      const bytes = await catBytes(a);
+      const have = catInstalled(a.name);
+      if (have) { if (radio && radio.app && radio.app.slot === have.slot) radio.exitApp(); flash.remove(have.slot); }
+      install(bytes, cat.tab === 'community' ? 'the community catalog' : 'the official catalog');
+    } catch (e) { setStatus(`${a.name}: ${e.message}`, true); }
+    delete cat.busy[key]; renderCatalog();
+  }
+  $('catTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-cat]'); if (!b) return;
+    cat.tab = b.dataset.cat;
+    if (!cat[cat.tab]) (cat.tab === 'official' ? readOfficial : readCommunity)(); else renderCatalog();
+  });
+  $('catSearch').addEventListener('input', renderCatalog);
+  $('catRefresh').addEventListener('click', () => (cat.tab === 'official' ? readOfficial : readCommunity)(true));
+  function catShow(btn, show) {
+    const pv = $('catPreview'), a = show && cat.shown && cat.shown[Number(btn.dataset.shotI)], info = a && catInfo(a);
+    if (!info || !info.screen) { pv.hidden = true; return; }
+    pv.innerHTML = catScreen(info.screen, 3) + `<span>${esc(a.name)} ${esc(a.version)}</span>`;
+    const r = btn.getBoundingClientRect(), w = 128 * 3 + 20;
+    pv.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left - w - 12)) + 'px';
+    pv.style.top = Math.max(8, Math.min(window.innerHeight - 64 * 3 - 52, r.top - 64 * 1.5)) + 'px';
+    pv.hidden = false;
+  }
+  $('catalog').addEventListener('mouseover', (e) => { const b = e.target.closest('.shotbtn'); if (b) catShow(b, true); });
+  $('catalog').addEventListener('mouseout', (e) => { const b = e.target.closest('.shotbtn'); if (b && !b.contains(e.relatedTarget)) catShow(b, false); });
+  $('catalog').addEventListener('click', (e) => {
+    const sb = e.target.closest('.shotbtn');
+    if (sb) { const a = cat.shown[Number(sb.dataset.shotI)], key = cat.tab + ':' + a.name; cat.open = cat.open === key ? null : key; $('catPreview').hidden = true; renderCatalog(); return; }
+    const dl = e.target.closest('button[data-dl-i]');
+    if (dl) { const a = cat.shown && cat.shown[Number(dl.dataset.dlI)]; if (a) catDownload(a); return; }
+    const b = e.target.closest('button[data-cat-i]'); if (!b) return;
+    const a = cat.shown && cat.shown[Number(b.dataset.catI)]; if (a) catInstall(a);
   });
   $('file').addEventListener('change', async (e) => {
     for (const f of e.target.files) install(new Uint8Array(await f.arrayBuffer()), f.name);
@@ -1264,7 +1436,10 @@
   }
 
   // For tests and the console: the live objects.
-  window.bench = { get radio() { return radio; }, air, speaker, env };
+  window.bench = { get radio() { return radio; }, air, speaker, env,
+    // for tests and scripts: install one of the apps built into the page, by name (no network needed)
+    addBuiltIn(name) { const a = (globalThis.BUNDLED_APPS || []).find((x) => x.name === name); return a ? install(b64bytes(a.data), 'the page') : -1; },
+    get catalog() { return cat; } };
 
   // ---- start ----
   async function boot() {
@@ -1301,10 +1476,10 @@
     const stored = await db.get(FLASH_KEY);
     if (stored && stored.length === FLASH_SIZE) useFlash(new Flash(new Uint8Array(stored)));
     else {
-      useFlash(new Flash());
-      for (const a of globalThis.BUNDLED_APPS || []) { try { flash.install(parseApp(b64bytes(a.data))); } catch (e) { /* skip */ } }
+      useFlash(new Flash());                             // a new radio holds no apps (v29): add them from the catalogs
       saveFlashSoon();
     }
+    readOfficial();                                      // the official catalog: from GitHub, or kept, or built in
     const fwStored = await db.get('firmware');
     if (fwStored && fwStored.img) { fw = fwStored.img; fwLabel = fwStored.name; }
 
