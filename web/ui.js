@@ -1129,7 +1129,8 @@
     const g = gif; gif = null;
     $('rec').setAttribute('aria-pressed', 'false'); setIcon($('rec'), 'i-rec');
     $('rec').dataset.tip = 'Record the screen as an animated GIF (R); press again to save it (at most 2 minutes: then it is saved by itself)';
-    const k = 4, ky = 5, m = 8, W = 128 * k + 2 * m, H = 64 * ky + 2 * m;   // (dots 4:5, as the radio's)
+    // (dots 4:5, as the radio's; a border of 2 dots all round, as uv-kui draws it)
+    const k = 4, ky = 5, m = 2 * k, my = 2 * ky, W = 128 * k + 2 * m, H = 64 * ky + 2 * my;
     const [fg, bg] = lcdColors();
     const enc = new GifWriter(W, H, [bg, fg]);
     g.frames.push({ lcd: null, t: performance.now() });
@@ -1139,7 +1140,7 @@
         const b = lcd[p * 128 + x];
         if (!b) continue;
         for (let bit = 0; bit < 8; bit++) if (b & (1 << bit)) {
-          const y0 = m + (p * 8 + bit) * ky, x0 = m + x * k;
+          const y0 = my + (p * 8 + bit) * ky, x0 = m + x * k;
           for (let yy = 0; yy < ky; yy++) px.fill(1, (y0 + yy) * W + x0, (y0 + yy) * W + x0 + k);
         }
       }

@@ -132,7 +132,8 @@ function lcdColors(palette = 'grey', { invert = false, backlight = true } = {}) 
   return { bg, on, off: mixRgb(bg, on, 0.06) };
 }
 
-const LEVELS = 8;                  // smooth: a fading pixel drawn in one of this many shades
+const BORDER = 2;                  // the glass around the dots, in dots (as on the radio: 2 all round)
+const LEVELS = 8;                 // smooth: a fading pixel drawn in one of this many shades
 const RISE_MS = 60, FALL_MS = 140; // smooth: an LCD's response - a pixel darkens faster than it clears
 const INK_MS = 110;                // smooth: the colours' change (the backlight, the palette)
 
@@ -165,8 +166,8 @@ class LcdRenderer {
     Object.assign(this.opts, o);
   }
 
-  /** The screen's height for a width: 64 dots of (width / 128) / PIXEL_ASPECT. */
-  #height(w) { return (w / WIDTH) * HEIGHT / PIXEL_ASPECT; }
+  /** The screen's height for a width: 64 dots and the border, each dot (width / 132) / PIXEL_ASPECT tall. */
+  #height(w) { return (w / (WIDTH + 2 * BORDER)) * (HEIGHT + 2 * BORDER) / PIXEL_ASPECT; }
 
   /** The colours to draw in: [panel, lit, an unlit dot's trace] - fading there when smooth (moving: not yet). */
   #inks(dt) {
@@ -203,9 +204,10 @@ class LcdRenderer {
   /** Draws buf; true when smooth and pixels are still fading (draw again next frame). */
   draw(buf, now = globalThis.performance?.now() ?? 0) {
     const { width: w, height: h } = this.canvas, ctx = this.ctx;
-    const xs = Array.from({ length: WIDTH + 1 }, (_, x) => Math.round((x * w) / WIDTH));
-    const ys = Array.from({ length: HEIGHT + 1 }, (_, y) => Math.round((y * h) / HEIGHT));
-    const gap = this.opts.grid && w / WIDTH >= 3 ? 1 : 0;
+    // each dot's edges, the border's dots in from each side
+    const xs = Array.from({ length: WIDTH + 1 }, (_, x) => Math.round(((x + BORDER) * w) / (WIDTH + 2 * BORDER)));
+    const ys = Array.from({ length: HEIGHT + 1 }, (_, y) => Math.round(((y + BORDER) * h) / (HEIGHT + 2 * BORDER)));
+    const gap = this.opts.grid && w / (WIDTH + 2 * BORDER) >= 3 ? 1 : 0;
     const rect = (p, x, y) => p.rect(xs[x], ys[y], xs[x + 1] - xs[x] - gap, ys[y + 1] - ys[y] - gap);
 
     // each pixel's shade: 0 (clear) .. LEVELS (lit); without smooth just the bit
@@ -229,9 +231,13 @@ class LcdRenderer {
         rect(paths[Math.round(lv[i] * LEVELS)], x, y);
       }
 
-    ctx.fillStyle = bg;
+    // the border: glass as an unlit dot's (with the grid, its trace colour); the grid's hairlines only between the
+    // dots - and one round them, so the edge dots look as the rest
+    ctx.fillStyle = gap ? off : bg;
     ctx.fillRect(0, 0, w, h);
     if (gap) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(xs[0] - gap, ys[0] - gap, xs[WIDTH] - xs[0] + gap, ys[HEIGHT] - ys[0] + gap);
       ctx.fillStyle = off;
       ctx.fill(paths[0]);
     }
