@@ -101,7 +101,7 @@ svg { fill: currentColor; }
 /* ---- layout ---- */
 .bench {
   display: grid;
-  grid-template-columns: 410px minmax(0, 560px);
+  grid-template-columns: auto minmax(0, 560px);
   gap: 40px;
   justify-content: center;
   align-items: start;
@@ -109,59 +109,9 @@ svg { fill: currentColor; }
 }
 .radio-col { position: sticky; top: calc(var(--bar-h) + 20px); display: grid; justify-items: center; }
 
-/* ---- the radio ---- */
-.radio {
-  position: relative;
-  width: 360px;
-  margin-left: 30px;                       /* room for the side keys */
-  padding: 20px 20px 26px;
-  border-radius: 34px 34px 46px 46px;
-  background: linear-gradient(160deg, var(--body-hi), var(--body) 45%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -6px 14px rgba(0, 0, 0, .35), 0 18px 40px rgba(20, 30, 34, .55);
-}
-.grille { display: grid; gap: 7px; padding: 6px 54px 14px; }
-.grille i { display: block; height: 4px; border-radius: 2px; background: #15171a; box-shadow: 0 1px 0 rgba(255, 255, 255, .05); }
-.brand { display: flex; align-items: center; padding: 0 6px 8px; font: 600 13px/1 var(--cond); letter-spacing: .04em; color: var(--legend-dim); }
-.brand #brand { color: var(--legend); font-size: 16px; }
-.brand .fw { color: var(--amber); }
-.leds { display: inline-flex; gap: 6px; margin: 0 10px 0 auto; }
-.led { width: 8px; height: 8px; border-radius: 50%; background: #2c2a24; }
-.led.tx.on { background: var(--red); box-shadow: 0 0 8px var(--red); }
-.led.rx.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
-.bezel { padding: 10px; border-radius: 10px; background: #121416; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .7); }
-#lcd { display: block; margin: 0 auto; border-radius: 3px; image-rendering: pixelated; transition: filter .25s; }
-
-.keypad { margin-top: 18px; display: grid; gap: 10px; }
-.keypad button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border: 0; border-radius: 12px;
-  background: linear-gradient(var(--cap-hi), var(--cap));
-  box-shadow: 0 3px 0 #17191c, inset 0 1px 0 rgba(255, 255, 255, .07);
-  color: var(--legend); font: 700 22px/1 var(--cond);
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-}
-.keypad button small { margin-top: 3px; font: 600 10px/1 var(--cond); letter-spacing: .05em; color: var(--amber); }
-.keypad button.down { transform: translateY(2px); box-shadow: 0 1px 0 #17191c, inset 0 2px 4px rgba(0, 0, 0, .4); }
-.row.fn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.row.fn button { height: 40px; font-size: 16px; letter-spacing: .04em; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.grid button { height: 52px; }
-
-/* side keys: attached to the radio's left edge, rounded on the outside */
-.side-keys { position: absolute; right: 100%; top: 168px; display: grid; gap: 10px; }
-.side {
-  width: 22px; height: 46px; padding: 0;
-  border: 0; border-radius: 9px 0 0 9px;
-  background: linear-gradient(90deg, #1b1d20, var(--body-hi) 70%, var(--body));
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, .08), -2px 2px 4px rgba(0, 0, 0, .35);
-  color: var(--legend-dim);
-  display: grid; place-items: center;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-}
-.side span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 10px/1 var(--cond); letter-spacing: .08em; }
-.side.ptt { height: 88px; background: linear-gradient(90deg, #b56d14, var(--amber) 70%); color: var(--amber-ink); }
-.side:hover { filter: brightness(1.15); }
-.side.down { transform: translateX(2px); box-shadow: inset 2px 0 4px rgba(0, 0, 0, .4); }
+/* ---- the radio: uv-kui's <uv-radio> (its look is its skin's, inside its shadow DOM) ---- */
+#radio { --uv-radio-width: 400px; }
+#radio[skin="minimal"] { --uv-radio-width: 560px; }
 
 .under { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 13px; min-height: 1.4em; }
 .keys-hint { margin: 2px 0 0; max-width: 380px; text-align: center; color: var(--muted); font-size: 12px; opacity: .8; }
@@ -278,7 +228,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--amber); }
 .log li.error b, .log li.flash b { color: #ffcf8a; }
 .credits { margin: 18px 4px 0; color: var(--muted); font-size: 12px; }
 
-.drag .radio { box-shadow: 0 0 0 3px var(--amber), 0 18px 40px rgba(20, 30, 34, .55); }
+.drag #radio { outline: 3px solid var(--amber); outline-offset: 6px; border-radius: 24px; }
 
 /* ---- tooltips (mouse only) ---- */
 .tip {
@@ -313,9 +263,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--amber); }
   .keys-hint { display: none; }
 }
 @media (max-width: 420px) {
-  .radio { width: calc(100vw - 52px); padding: 16px 14px 20px; margin-left: 26px; }
-  .grid button { height: 46px; }
-  .side-keys { top: 150px; }
+  #radio, #radio[skin="minimal"] { --uv-radio-width: calc(100vw - 24px); }
   .pill { display: none; }
   .tools { margin-left: auto; }
 }
@@ -330,7 +278,6 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--amber); }
   .seg button { min-width: 30px; padding: 0 4px; }
   .tsep { margin: 0; }
 }
-@media (prefers-reduced-motion: reduce) { #lcd { transition: none; } }
 
 /* ---- app services ---- */
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, .1); color: var(--muted); white-space: nowrap; }
@@ -370,7 +317,6 @@ input[type=search] { height: 36px; padding: 0 10px; border: 1px solid var(--fiel
 input[type=search]:focus { border-color: var(--amber); outline: none; }
 
 /* ---- screen colours ---- */
-.bezel { transition: box-shadow .4s; }
 .swatches { display: flex; gap: 10px; margin-top: 14px; }
 .swatches button {
   width: 30px; height: 22px; border-radius: 6px; border: 2px solid rgba(0, 0, 0, .35);

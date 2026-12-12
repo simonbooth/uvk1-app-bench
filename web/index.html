@@ -63,45 +63,7 @@
 
 <main class="bench">
   <section class="radio-col" aria-label="Radio">
-    <div class="radio" id="radio">
-      <div class="side-keys" aria-label="Side keys">
-        <button class="side ptt" data-key="PTT" data-tip="PTT (Space)"><span>PTT</span></button>
-        <button class="side" data-key="SIDE1" data-tip="Side key 1 ( [ )"><span>S1</span></button>
-        <button class="side" data-key="SIDE2" data-tip="Side key 2 ( ] )"><span>S2</span></button>
-      </div>
-      <div class="grille" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="brand">
-        <span id="brand">UV-K1</span>
-        <span class="leds">
-          <span class="led tx" id="ledTx" data-tip="Red: transmitting"></span>
-          <span class="led rx" id="ledRx" data-tip="Green: the app's LED"></span>
-        </span>
-        <span class="fw" id="fwName">F4HWN Fusion</span>
-      </div>
-      <div class="bezel" id="bezel"><canvas id="lcd" width="264" height="136" aria-label="Radio screen"></canvas></div>
-      <div class="keypad" id="keypad">
-        <div class="row fn">
-          <button data-key="MENU" data-tip="MENU (Enter)">MENU</button>
-          <button data-key="UP" id="keyUp" aria-label="Up" data-tip="↑ or ←">▲</button>
-          <button data-key="DOWN" id="keyDown" aria-label="Down" data-tip="↓ or →">▼</button>
-          <button data-key="EXIT" data-tip="EXIT (Esc)">EXIT</button>
-        </div>
-        <div class="grid">
-          <button data-key="1">1<small>BAND</small></button>
-          <button data-key="2">2<small>A/B</small></button>
-          <button data-key="3">3<small>VFO MR</small></button>
-          <button data-key="4">4<small>FC</small></button>
-          <button data-key="5">5<small>NOAA</small></button>
-          <button data-key="6">6<small>H/M/L</small></button>
-          <button data-key="7">7<small>VOX</small></button>
-          <button data-key="8">8<small>R</small></button>
-          <button data-key="9">9<small>CALL</small></button>
-          <button data-key="STAR" data-tip="* (S)">*<small>SCAN</small></button>
-          <button data-key="0">0<small>FM</small></button>
-          <button data-key="F" data-tip="F (F or #)">F<small>#</small></button>
-        </div>
-      </div>
-    </div>
+    <uv-radio id="radio" skin="workbench" model="k1" lcd="external" keyboard="off" controls="off" banner="UV-K1" firmware="F4HWN Fusion" aria-label="Radio"></uv-radio>
     <div class="swatches" id="swatches" role="radiogroup" aria-label="Screen colour">
       <button role="radio" data-color="g" style="--c:#e5e0ec;--i:#2a213f" aria-label="Grey" data-tip="Grey screen (G)"></button>
       <button role="radio" data-color="o" style="--c:#ffc125;--i:#41310a" aria-label="Orange" data-tip="Orange screen (O)"></button>
@@ -204,6 +166,8 @@
         <div class="form">
           <label>Model
             <select id="model" data-tip="The keys (UV-K1: ◀ ▶) and nav_dir()"><option value="k1">UV-K1</option><option value="k5">UV-K5 V3</option></select></label>
+          <label>Panel
+            <select id="panelSkin" data-tip="How the radio is drawn: the bench's panel, the radio as it looks, or the screen and keys side by side"><option value="workbench">Bench</option><option value="real">Real radio</option><option value="minimal">Side by side</option></select></label>
           <label>Backlight off after
             <select id="bl" data-tip="The backlight goes off after this time without a key"><option value="0">never</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
           <label>FSK noise
@@ -458,6 +422,7 @@
 <script src="serial.js"></script>
 <script src="services.js"></script>
 <script src="extras.js"></script>
+<script src="uv-kui.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

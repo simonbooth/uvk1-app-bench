@@ -61,7 +61,7 @@
   function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS)) || {}; } catch (e) { return {}; } }
   function saveSettings() {
     const s = {
-      model: env.model, battery: env.battery, bl: env.blTimeoutS, sav: env.saverMode, fsknoise: env.fskNoise, call: env.callsign, resume: $('resume').checked,
+      model: env.model, skin: panelSkin, battery: env.battery, bl: env.blTimeoutS, sav: env.saverMode, fsknoise: env.fskNoise, call: env.callsign, resume: $('resume').checked,
       vfo: env.vfo, txok: $('txok').checked, channels: env.channels, lists: $('lists').value, fm: $('fmst').value,
       vol: speaker.volume, hearRx: speaker.hearRx, hearTx: speaker.hearTx,
       amb: $('amb').value, up: $('up').value, heat: $('heat').value, noise: $('noise').checked,
@@ -79,6 +79,7 @@
 
   // ---- state ----
   const S0 = loadSettings();
+  let panelSkin = ['workbench', 'real', 'minimal'].includes(S0.skin) ? S0.skin : 'workbench';   // uv-kui's <uv-radio> skin
   const air = new Air();
   const speaker = new Speaker();
   let flash = new Flash();
@@ -122,10 +123,17 @@
   }
 
   // ---- LCD ----
-  const canvas = $('lcd'), ctx = canvas.getContext('2d');
+  // The panel is uv-kui's <uv-radio> (lcd="external"): it holds the canvas, the bench draws on it. A model or
+  // skin change builds a new canvas (a uv-lcd event).
+  const panel = $('radio');
+  let canvas = panel.lcdCanvas, ctx = canvas.getContext('2d');
+  panel.addEventListener('uv-lcd', (e) => { canvas = e.detail.canvas; ctx = canvas.getContext('2d'); fitLcd(); });
   function fitLcd() {
     const dpr = window.devicePixelRatio || 1;
-    const room = canvas.parentElement.clientWidth - 20;
+    const box = canvas.parentElement, cs = getComputedStyle(box);
+    const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (room <= 0) return;
+    canvas.style.margin = '0 auto';
     SCALE = Math.max(1, Math.floor(room * dpr / 132));
     GAP = 2 * SCALE;
     canvas.width = 128 * SCALE + 2 * GAP;
@@ -273,7 +281,7 @@
     air.timeMap = { wallOf: (t) => w + (t - T) / speed, tOf: (wl) => T + (wl - w) * speed };
   }
 
-  let lastFrameWall = 0, rafPending = false, lastBacklight = true;
+  let lastFrameWall = 0, rafPending = false, lastBacklight = true, lastLed = '';
   function frame(now, fromTicker) {
     if (!fromTicker) rafPending = false;
     // Keep up with real time even when the browser hands this tab few frames (a
@@ -306,8 +314,8 @@
     if (radio) {
       if (radio.lcdDirty) { drawLcd(radio.lcd); radio.lcdDirty = false; }
       if (radio.backlight !== lastBacklight) { lastBacklight = radio.backlight; lcdRepaint = true; }
-      $('ledTx').classList.toggle('on', !!(radio.tx && radio.tx.carrier));
-      $('ledRx').classList.toggle('on', !!radio.led);
+      const led = [radio.led && 'rx', radio.tx && radio.tx.carrier && 'tx'].filter(Boolean).join(' ');   // (each LED on its own)
+      if (led !== lastLed) { lastLed = led; led ? panel.setAttribute('led', led) : panel.removeAttribute('led'); }
       tickUi();
     }
     if (lcdRepaint) lcdRepaint = paintLcd() === true;          // smooth changes keep repainting until settled
@@ -398,11 +406,10 @@
     if (radio.T - pressT < MIN_PRESS_MS) releaseAt = pressT + MIN_PRESS_MS;
     else radio.release();
   }
-  document.querySelectorAll('[data-key]').forEach((el) => {
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); press(el.dataset.key, el); });
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointercancel', release);
-  });
+  // the panel's keys: held as long as they are held (the panel shows them down itself)
+  panel.addEventListener('uv-keydown', (e) => press(e.detail.key, null));
+  panel.addEventListener('uv-keyup', () => release());
+  const keyEl = (k) => panel.shadowRoot.querySelector(`[data-key="${k}"]`);   // (a PC key: shown down too)
   const KEYMAP = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'UP', ArrowRight: 'DOWN', Enter: 'MENU', Escape: 'EXIT',
     Backspace: 'EXIT', '*': 'STAR', s: 'STAR', S: 'STAR', '#': 'F', f: 'F', F: 'F', ' ': 'PTT', '[': 'SIDE1', ']': 'SIDE2' };
   for (let i = 0; i < 10; i++) KEYMAP[String(i)] = String(i);
@@ -419,7 +426,7 @@
     if (!k || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.activeElement && document.activeElement.tagName === 'BUTTON' && !document.activeElement.dataset.key && (e.key === 'Enter' || e.key === ' ')) return;
     e.preventDefault();
-    press(k, document.querySelector(`[data-key="${k}"]`));
+    press(k, keyEl(k));
   });
   window.addEventListener('keyup', (e) => { if (held && KEYMAP[e.key] === held.name) release(); });
   window.addEventListener('blur', release);
@@ -689,7 +696,7 @@
     if (radio && radio.services.sys_version) { try { ver = radio.readStr(radio.services.sys_version, 24); } catch (e) { ver = ''; } }
     let ed = '';
     if (radio && radio.services.sys_edition) { try { ed = radio.readStr(radio.services.sys_edition, 24); } catch (e) { ed = ''; } }
-    $('fwName').textContent = 'F4HWN ' + (ed || 'Fusion');
+    panel.setAttribute('firmware', 'F4HWN ' + (ed || 'Fusion'));
     const rows = [['Source', fwLabel], ['Edition', ed || 'unknown'], ['Version', ver || 'unknown'],
                   ['App API', radio ? `level ${radio.apiLevel}, ${radio.serviceCount} services` : '–'],
                   ['Overlay', radio ? '0x' + radio.vma.toString(16) : '–']];
@@ -714,14 +721,15 @@
   // ---- radio settings ----
   function applyModel() {
     const k5 = env.model === 'k5';
-    $('brand').textContent = k5 ? 'UV-K5 V3' : 'UV-K1';
-    $('keyUp').textContent = k5 ? '▲' : '◀';
-    $('keyDown').textContent = k5 ? '▼' : '▶';
-    $('keyUp').setAttribute('aria-label', k5 ? 'Up' : 'Left');
-    $('keyDown').setAttribute('aria-label', k5 ? 'Down' : 'Right');
+    panel.setAttribute('model', k5 ? 'k5' : 'k1');   // (the keys and their printing)
+    panel.setAttribute('skin', panelSkin);
+    // the bench's own name on its own panel; the other skins print their default nameplate
+    if (panelSkin === 'workbench') panel.setAttribute('banner', k5 ? 'UV-K5 V3' : 'UV-K1');
+    else panel.removeAttribute('banner');
     if (radio && radio.mode === 'main') radio.drawHost();
   }
   $('model').addEventListener('change', () => { env.model = $('model').value; applyModel(); saveSoon(); });
+  $('panelSkin').addEventListener('change', () => { panelSkin = $('panelSkin').value; applyModel(); saveSoon(); });
   $('bat').addEventListener('input', () => {
     env.battery = parseFloat($('bat').value);
     $('batOut').textContent = env.battery.toFixed(2) + ' V';
@@ -1376,7 +1384,6 @@
   function renderLcdOpts() {
     document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === lcdOpt.color)));
     $('lcdInvert').checked = lcdOpt.invert; $('lcdGrid').checked = lcdOpt.grid; $('lcdSmooth').checked = !!lcdOpt.smooth;
-    $('bezel').style.setProperty('--glow', LCD_SETS[lcdOpt.color][2]);
   }
   function setLcd(k, v) { lcdOpt[k] = v; renderLcdOpts(); lcdRepaint = true; saveSoon(); }
   $('swatches').addEventListener('click', (e) => { const b = e.target.closest('button[data-color]'); if (b) setLcd('color', b.dataset.color); });
@@ -1443,7 +1450,7 @@
 
   // ---- start ----
   async function boot() {
-    $('model').value = env.model; $('bat').value = env.battery; $('batOut').textContent = env.battery.toFixed(2) + ' V';
+    $('model').value = env.model; $('panelSkin').value = panelSkin; $('bat').value = env.battery; $('batOut').textContent = env.battery.toFixed(2) + ' V';
     $('bl').value = String(env.blTimeoutS); $('sav').value = env.saverMode; $('fsknoise').value = String(env.fskNoise || 0); $('call').value = env.callsign;
     if (S0.resume !== undefined) $('resume').checked = S0.resume;
     if (S0.txok !== undefined) $('txok').checked = S0.txok;
