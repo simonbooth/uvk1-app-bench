@@ -133,14 +133,15 @@ function lcdColors(palette = 'grey', { invert = false, backlight = true } = {}) 
 }
 
 const BORDER = 2;                  // the glass around the dots, in dots (as on the radio: 2 all round)
-const LEVELS = 8;                 // smooth: a fading pixel drawn in one of this many shades
+const GAP = 0.12;                  // the grid: the gap between dots, of a dot's pitch (as the radio's glass)
+const LEVELS = 8;                // smooth: a fading pixel drawn in one of this many shades
 const RISE_MS = 60, FALL_MS = 140; // smooth: an LCD's response - a pixel darkens faster than it clears
 const INK_MS = 110;                // smooth: the colours' change (the backlight, the palette)
 
 /** Draws a buffer on a canvas as LCD dots, 4:5 (PIXEL_ASPECT). The canvas is drawn at the size it is shown at
- *  (fit() - CSS width times the device pixel ratio), each dot's edges on whole device pixels: every gap one even
- *  hairline (none when the dots are too small for one). Never scaled by the browser after - that drops some gaps
- *  and doubles others.
+ *  (fit() - CSS width times the device pixel ratio). Dots of 3 device px or more: edges on whole device pixels,
+ *  every gap one even crisp line; smaller: the gaps part-pixel (anti-aliased), each the same faint line - rounding
+ *  them would make them uneven. Never scaled by the browser after - that drops some gaps and doubles others.
  *  Options (setOptions): grid - the hairline gaps (default on); invert - light dots on a dark panel; backlight -
  *  false: the glass unlit (drawn, so a screenshot has it); smooth - pixels fade in and out as a real LCD's do, and
  *  the colours change gradually (draw() then returns true while still changing). */
@@ -205,9 +206,14 @@ class LcdRenderer {
   draw(buf, now = globalThis.performance?.now() ?? 0) {
     const { width: w, height: h } = this.canvas, ctx = this.ctx;
     // each dot's edges, the border's dots in from each side
-    const xs = Array.from({ length: WIDTH + 1 }, (_, x) => Math.round(((x + BORDER) * w) / (WIDTH + 2 * BORDER)));
-    const ys = Array.from({ length: HEIGHT + 1 }, (_, y) => Math.round(((y + BORDER) * h) / (HEIGHT + 2 * BORDER)));
-    const gap = this.opts.grid && w / (WIDTH + 2 * BORDER) >= 3 ? 1 : 0;
+    // the grid: big dots - whole device pixels, a crisp gap of GAP of the pitch (1 px at least); small ones - the
+    // dots where they fall and the gap GAP of the pitch, part-pixels, so every gap the same faint line
+    const pitch = w / (WIDTH + 2 * BORDER);
+    const crisp = !this.opts.grid || pitch >= 3;
+    const at = crisp ? Math.round : (v) => v;
+    const xs = Array.from({ length: WIDTH + 1 }, (_, x) => at(((x + BORDER) * w) / (WIDTH + 2 * BORDER)));
+    const ys = Array.from({ length: HEIGHT + 1 }, (_, y) => at(((y + BORDER) * h) / (HEIGHT + 2 * BORDER)));
+    const gap = !this.opts.grid ? 0 : crisp ? Math.max(1, Math.round(pitch * GAP)) : pitch * GAP;
     const rect = (p, x, y) => p.rect(xs[x], ys[y], xs[x + 1] - xs[x] - gap, ys[y + 1] - ys[y] - gap);
 
     // each pixel's shade: 0 (clear) .. LEVELS (lit); without smooth just the bit
@@ -828,6 +834,7 @@ class F4hwnViewerLink extends EventTarget {
 //           drags and the wheel do nothing (an embedded viewer mirroring a radio or an emulator)
 //   keypad="off"  no keys at all (front, PTT, side): a screen-only panel - the screen, LEDs, labels, knob and
 //           flashlight stay; no key events (PC keys either)
+//   ptt="off"  the PTT key shown greyed and inert (a link that can't key the radio)
 //   keyboard="off"  no PC keyboard handling (a host with its own global key map)
 //
 //   el.setScreen(bytes)        the whole screen: 1024 bytes in the display's own order (lcd.js)
@@ -867,6 +874,7 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 :host([controls="off"]) [data-ctl] { display: none; }
 :host([controls="readonly"]) [data-ctl] { cursor: default; }
+:host([ptt="off"]) [data-key="PTT"] { opacity: .45; cursor: not-allowed; }
 :host([keypad="off"]) .nav, :host([keypad="off"]) .pad, :host([keypad="off"]) .keypad, :host([keypad="off"]) .side-key { display: none; }
 :host([power="off"]) canvas { filter: brightness(.42) saturate(.25); }
 :host([power="off"]) .leds .led.rx, :host([power="off"]) .leds .led.tx { opacity: 0; }
@@ -1096,6 +1104,7 @@ class UvRadioElement extends HTMLElement {
 
   #press(id, key, long) {
     if (this.disabled || !this.power || this.getAttribute('keypad') === 'off' || this.#presses.has(id)) return;
+    if (key === 'PTT' && this.getAttribute('ptt') === 'off') return;
     const el = this.shadowRoot.querySelector(`[data-key="${key}"]`);
     el?.classList.add('down');
     const p = { key, el, long: false, timer: 0 };
