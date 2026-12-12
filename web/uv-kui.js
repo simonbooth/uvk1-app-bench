@@ -78,15 +78,16 @@ const WIDTH = 128;
 const HEIGHT = 64;
 const BYTES = 1024;
 /** A dot's width / height: the radios' LCD dots are taller than wide - 4:5, as UV Studio's viewer draws them
- *  (the screen 1.6:1, not 2:1). 1: square dots. */
+ *  (the screen 1.6:1, not 2:1). */
 const PIXEL_ASPECT = 0.8;
 
-/** LCD colour sets: the panel, a lit pixel, an unlit pixel's faint trace. */
+/** LCD colour sets (UV Studio's k5viewer COLOR_SETS): the glass and a lit pixel; `dark` the same with the backlight
+ *  off where the set has its own (olive's), else they're dimmed (lcdColors). */
 const PALETTES = Object.freeze({
-  grey:   { bg: '#d8d6e4', on: '#2a2540', off: '#d4d2e0' },
-  orange: { bg: '#f6a234', on: '#3a1d04', off: '#f19e31' },
-  olive:  { bg: '#a7b873', on: '#1f2a10', off: '#a3b470' },
-  white:  { bg: '#eef0ec', on: '#1b1d1f', off: '#e9ebe7' },
+  grey:   { bg: '#e5e0ec', on: '#2a213f' },
+  orange: { bg: '#ffc125', on: '#41310a' },
+  olive:  { bg: '#93bf5c', on: '#14240c', dark: { bg: '#394d2d', on: '#000000' } },
+  white:  { bg: '#eef0ec', on: '#1b1d1f' },
 });
 
 function getPixel(buf, x, y) {
@@ -115,46 +116,74 @@ function setRowBlock(buf, k, px) {
 }
 
 const rgb = (c) => (c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3).map(Number));
-const mix = (a, b, t) => `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`;
+const css = (c) => `rgb(${c.map(Math.round).join(',')})`;
+const mixRgb = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+// the backlight off: 45 % darker, half the colour - a lit LCD without its light
+const dim = (c) => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return c.map((v) => (l + (v - l) * 0.5) * 0.55); };
 
-const LEVELS = 8;                 // smooth: a fading pixel drawn in one of this many shades
+/** A palette's colours as drawn, [r, g, b] each: { bg: the glass, on: a lit dot, off: an unlit dot's faint trace
+ *  (the grid's cells) } - for the backlight on or off, inverted or not. For hosts drawing the screen elsewhere too
+ *  (a GIF, a thumbnail) in the panel's colours. */
+function lcdColors(palette = 'grey', { invert = false, backlight = true } = {}) {
+  const p = typeof palette === 'string' ? (PALETTES[palette] || PALETTES.grey) : palette;
+  let bg = rgb(p.bg), on = rgb(p.on);
+  if (!backlight) [bg, on] = p.dark ? [rgb(p.dark.bg), rgb(p.dark.on)] : [dim(bg), dim(on)];
+  if (invert) [bg, on] = [on, bg];
+  return { bg, on, off: mixRgb(bg, on, 0.06) };
+}
+
+const LEVELS = 8;                  // smooth: a fading pixel drawn in one of this many shades
 const RISE_MS = 60, FALL_MS = 140; // smooth: an LCD's response - a pixel darkens faster than it clears
+const INK_MS = 110;                // smooth: the colours' change (the backlight, the palette)
 
-/** Draws a buffer on a canvas as LCD dots. The canvas is drawn at the size it is shown at (fit() - CSS width
- *  times the device pixel ratio), each dot's edges on whole device pixels: every dot the same size, every
- *  gap one even hairline (none when the dots are too small for one). Never scaled by the browser after -
- *  that drops some gaps and doubles others.
- *  Options (setOptions): grid - the hairline gaps (default on); invert - light dots on a dark panel;
- *  smooth - pixels fade in and out as a real LCD's do (draw() then returns true while still fading). */
+/** Draws a buffer on a canvas as LCD dots, 4:5 (PIXEL_ASPECT). The canvas is drawn at the size it is shown at
+ *  (fit() - CSS width times the device pixel ratio), each dot's edges on whole device pixels: every gap one even
+ *  hairline (none when the dots are too small for one). Never scaled by the browser after - that drops some gaps
+ *  and doubles others.
+ *  Options (setOptions): grid - the hairline gaps (default on); invert - light dots on a dark panel; backlight -
+ *  false: the glass unlit (drawn, so a screenshot has it); smooth - pixels fade in and out as a real LCD's do, and
+ *  the colours change gradually (draw() then returns true while still changing). */
 class LcdRenderer {
-  constructor(canvas, { palette = 'grey', grid = true, invert = false, smooth = false, pixelAspect = PIXEL_ASPECT } = {}) {
+  constructor(canvas, { palette = 'grey', grid = true, invert = false, smooth = false, backlight = true } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.opts = { grid, invert, smooth, pixelAspect };
+    this.opts = { grid, invert, smooth, backlight };
     canvas.width = WIDTH * 4;   // (until fit(): the screen's shape for the layout)
     canvas.height = Math.round(this.#height(canvas.width));
     this.level = new Float32Array(WIDTH * HEIGHT);   // smooth: each pixel's shown darkness, 0..1
     this.lastT = 0;
+    this.shown = null;   // smooth: the colours as shown now ({ bg, on, off }, fading to #inks())
     this.setPalette(palette);
   }
 
   setPalette(p) {
-    this.colors = typeof p === 'string' ? (PALETTES[p] || PALETTES.grey) : p;
+    this.palette = p;
   }
 
   setOptions(o) {
+    if ('smooth' in o && !o.smooth !== !this.opts.smooth) this.lastT = 0;   // (switched: start from the buffer, not a fade from blank)
     Object.assign(this.opts, o);
-    this.lastT = 0;   // (smooth switched on: start from the buffer, not a fade from blank)
   }
 
-  /** The screen's height for a width: 64 dots of (width / 128) / pixelAspect. */
-  #height(w) { return (w / WIDTH) * HEIGHT / (this.opts.pixelAspect || 1); }
+  /** The screen's height for a width: 64 dots of (width / 128) / PIXEL_ASPECT. */
+  #height(w) { return (w / WIDTH) * HEIGHT / PIXEL_ASPECT; }
 
-  /** The colours as drawn: [panel, lit, an unlit dot's trace] (inverted: swapped). */
-  #inks() {
-    const { bg, on, off } = this.colors;
-    if (!this.opts.invert) return [bg, on, off];
-    return [on, bg, mix(rgb(on), rgb(bg), 0.07)];
+  /** The colours to draw in: [panel, lit, an unlit dot's trace] - fading there when smooth (moving: not yet). */
+  #inks(dt) {
+    const target = lcdColors(this.palette, this.opts);
+    let moving = false;
+    if (!this.shown || !dt) this.shown = target;
+    else {
+      const a = 1 - Math.exp(-dt / INK_MS), next = {};
+      for (const k of ['bg', 'on', 'off']) {
+        const c = mixRgb(this.shown[k], target[k], a);
+        const near = c.every((v, i) => Math.abs(v - target[k][i]) < 0.5);
+        next[k] = near ? target[k] : c;
+        moving ||= !near;
+      }
+      this.shown = next;
+    }
+    return { inks: [css(this.shown.bg), css(this.shown.on), css(this.shown.off)], moving };
   }
 
   /** The canvas's pixels to its shown size; true if they changed (draw again). */
@@ -173,7 +202,7 @@ class LcdRenderer {
 
   /** Draws buf; true when smooth and pixels are still fading (draw again next frame). */
   draw(buf, now = globalThis.performance?.now() ?? 0) {
-    const { width: w, height: h } = this.canvas, ctx = this.ctx, [bg, on, off] = this.#inks();
+    const { width: w, height: h } = this.canvas, ctx = this.ctx;
     const xs = Array.from({ length: WIDTH + 1 }, (_, x) => Math.round((x * w) / WIDTH));
     const ys = Array.from({ length: HEIGHT + 1 }, (_, y) => Math.round((y * h) / HEIGHT));
     const gap = this.opts.grid && w / WIDTH >= 3 ? 1 : 0;
@@ -181,10 +210,12 @@ class LcdRenderer {
 
     // each pixel's shade: 0 (clear) .. LEVELS (lit); without smooth just the bit
     const lv = this.level, smooth = this.opts.smooth && this.lastT;
-    const dt = smooth ? Math.min(250, now - this.lastT) : 0;
+    // (after a settled draw: one frame's step - the time since, idle, isn't fading time)
+    const dt = smooth ? (this.settled ? 16 : Math.min(250, now - this.lastT)) : 0;
     const up = 1 - Math.exp(-dt / RISE_MS), down = 1 - Math.exp(-dt / FALL_MS);
     this.lastT = this.opts.smooth ? now || 1 : 0;
-    let moving = false;
+    const ink = this.#inks(dt), [bg, on, off] = ink.inks;
+    let moving = ink.moving;
     const paths = Array.from({ length: LEVELS + 1 }, () => new Path2D());
     for (let y = 0; y < HEIGHT; y++)
       for (let x = 0; x < WIDTH; x++) {
@@ -206,9 +237,10 @@ class LcdRenderer {
     }
     const [c0, c1] = [rgb(gap ? off : bg), rgb(on)];
     for (let k = 1; k <= LEVELS; k++) {
-      ctx.fillStyle = k === LEVELS ? on : mix(c0, c1, k / LEVELS);
+      ctx.fillStyle = k === LEVELS ? on : css(mixRgb(c0, c1, k / LEVELS));
       ctx.fill(paths[k]);
     }
+    this.settled = !moving;
     return moving;
   }
 }
@@ -781,11 +813,10 @@ class F4hwnViewerLink extends EventTarget {
 //   volume  the knob, 0..100 (default 50) - turned on the real skin by the wheel or a drag; to 0: off
 //   power="off"  the radio off: a blank, dark LCD, LEDs out, keys dead (the knob sets it; a host may too)
 //   flashlight="on|blink|sos"  the light on top (the real skin; a click on it toggles on / off)
-//   pixels="square"  square LCD dots (a 2:1 screen); by default 4:5 as on the radio (1.6:1, UV Studio's shape)
-//   invert  light dots on a dark panel;  grid="off"  no gaps between the dots;  smooth  dots fade like an LCD's
-//   lcd="external"  the host draws the screen itself on el.lcdCanvas (its own renderer - the app bench's fades,
-//           GIFs): the element neither sizes nor draws it; a uv-lcd event { canvas } after each (re)build -
-//           a model / skin change makes a new canvas
+//   backlight="off"  the glass unlit (drawn on the canvas: a screenshot of el.lcdCanvas has it)
+//   invert  light dots on a dark panel;  grid="off"  no gaps between the dots;  smooth  dots fade like an LCD's,
+//           and the colours change gradually (the backlight, the palette)
+//   (the dots are 4:5, taller than wide, as on the radio - the screen 1.6:1, UV Studio's shape)
 //   controls="off|readonly"  the knob and the flashlight: off - not shown (the real skin keeps its antenna);
 //           readonly - shown, but they follow volume / power / flashlight as the host sets them, and clicks,
 //           drags and the wheel do nothing (an embedded viewer mirroring a radio or an emulator)
@@ -828,7 +859,6 @@ button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none
 :host([disabled]) button { cursor: not-allowed; }
 :host([disabled]) .key, :host([disabled]) .side-key { opacity: .55; }
 canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-:host([backlight="off"]) canvas { filter: brightness(.62) saturate(.55); }
 :host([controls="off"]) [data-ctl] { display: none; }
 :host([controls="readonly"]) [data-ctl] { cursor: default; }
 :host([keypad="off"]) .nav, :host([keypad="off"]) .pad, :host([keypad="off"]) .keypad, :host([keypad="off"]) .side-key { display: none; }
@@ -857,8 +887,8 @@ canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; 
 `;
 
 class UvRadioElement extends HTMLElement {
-  static observedAttributes = ['model', 'skin', 'palette', 'firmware', 'banner', 'lcd', 'battery', 'invert', 'grid', 'smooth',
-    'volume', 'power', 'flashlight', 'keypad', 'pixels'];
+  static observedAttributes = ['model', 'skin', 'palette', 'firmware', 'banner', 'battery', 'invert', 'grid', 'smooth',
+    'backlight', 'volume', 'power', 'flashlight', 'keypad'];
   #lastVolume = 50;   // (the knob clicked back on: where it was)
 
   #buf = new Uint8Array(BYTES);
@@ -925,9 +955,8 @@ class UvRadioElement extends HTMLElement {
     } else if (name === 'palette') {
       this.#lcd.setPalette(this.palette);
       this.redraw();
-    } else if (name === 'invert' || name === 'grid' || name === 'smooth' || name === 'pixels') {
-      this.#lcd.setOptions?.(this.#lcdOptions());
-      this.#lcd.fit();   // (pixels: the screen's shape changed)
+    } else if (name === 'invert' || name === 'grid' || name === 'smooth' || name === 'backlight') {
+      this.#lcd.setOptions(this.#lcdOptions());
       this.redraw();
     } else this.#render();   // (model, skin, texts, battery: the panel again - the screen kept)
   }
@@ -951,11 +980,10 @@ class UvRadioElement extends HTMLElement {
   set power(on) { on ? this.removeAttribute('power') : this.setAttribute('power', 'off'); }
 
   get screen() { return this.#buf; }
-  /** The LCD's canvas (lcd="external": the host's to draw on). */
+  /** The LCD's canvas (as drawn: a screenshot's - canvas.toBlob). */
   get lcdCanvas() { return this.shadowRoot.querySelector('canvas'); }
   /** The knob and flashlight answer the user (controls="off" / "readonly": the host alone sets them). */
   get #controlsLive() { const c = this.getAttribute('controls'); return c !== 'off' && c !== 'readonly'; }
-  get #external() { return this.getAttribute('lcd') === 'external'; }
 
   setScreen(bytes) {
     this.#buf.set(bytes.length > BYTES ? bytes.subarray(0, BYTES) : bytes);
@@ -979,7 +1007,7 @@ class UvRadioElement extends HTMLElement {
   }
 
   redraw() {
-    if (this.#raf || !this.#lcd || this.#external) return;
+    if (this.#raf || !this.#lcd) return;
     this.#raf = requestAnimationFrame((t) => {
       this.#raf = 0;
       if (this.#lcd.draw(this.#shown(), t)) this.redraw();   // (smooth: still fading)
@@ -1033,7 +1061,7 @@ class UvRadioElement extends HTMLElement {
 
   #lcdOptions() {
     return { invert: this.hasAttribute('invert'), grid: this.getAttribute('grid') !== 'off', smooth: this.hasAttribute('smooth'),
-      pixelAspect: this.getAttribute('pixels') === 'square' ? 1 : PIXEL_ASPECT };
+      backlight: this.getAttribute('backlight') !== 'off' };
   }
 
   #render() {
@@ -1047,11 +1075,6 @@ class UvRadioElement extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${BASE}${skin.css}</style>${skin.html(model, opts)}`;
     const canvas = this.shadowRoot.querySelector('canvas');
     this.#sizes?.disconnect();
-    if (this.#external) {
-      this.#lcd = { setPalette() {}, fit() { return false; }, draw() {} };   // (the host draws)
-      this.#emit('uv-lcd', { canvas });
-      return;
-    }
     this.#lcd = new LcdRenderer(canvas, { palette: this.palette, ...this.#lcdOptions() });
     this.#lcd.fit();
     this.#lcd.draw(this.#shown());
@@ -1098,5 +1121,5 @@ class UvRadioElement extends HTMLElement {
 
 if (!customElements.get('uv-radio')) customElements.define('uv-radio', UvRadioElement);
 
-globalThis.UvKui = { KEY, KEY_NAMES, MODELS, keyFromKeyboard, WIDTH, HEIGHT, BYTES, PALETTES, LcdRenderer, getPixel, setPixel, applyPageBlocks, setRowBlock, F4hwnViewerLink, SKINS, registerSkin, UvRadioElement };
+globalThis.UvKui = { KEY, KEY_NAMES, MODELS, keyFromKeyboard, WIDTH, HEIGHT, BYTES, PALETTES, PIXEL_ASPECT, lcdColors, LcdRenderer, getPixel, setPixel, applyPageBlocks, setRowBlock, F4hwnViewerLink, SKINS, registerSkin, UvRadioElement };
 })();

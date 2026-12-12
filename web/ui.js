@@ -9,7 +9,6 @@
   const $ = (id) => document.getElementById(id);
 
   const MIN_PRESS_MS = 60;
-    let SCALE = 2, GAP = 4;
 
   // ---- storage: IndexedDB for the flash and the firmware, localStorage for settings ----
   const db = {
@@ -123,111 +122,25 @@
   }
 
   // ---- LCD ----
-  // The panel is uv-kui's <uv-radio> (lcd="external"): it holds the canvas, the bench draws on it. A model or
-  // skin change builds a new canvas (a uv-lcd event).
+  // The panel is uv-kui's <uv-radio>: it draws the screen (setScreen) in the colours, grid, invert, smooth and
+  // backlight its attributes say. The bench keeps the last screen for its GIFs.
   const panel = $('radio');
-  let canvas = panel.lcdCanvas, ctx = canvas.getContext('2d');
-  panel.addEventListener('uv-lcd', (e) => { canvas = e.detail.canvas; ctx = canvas.getContext('2d'); fitLcd(); });
-  function fitLcd() {
-    const dpr = window.devicePixelRatio || 1;
-    const box = canvas.parentElement, cs = getComputedStyle(box);
-    const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    if (room <= 0) return;
-    canvas.style.margin = '0 auto';
-    SCALE = Math.max(1, Math.floor(room * dpr / 132));
-    GAP = 2 * SCALE;
-    canvas.width = 128 * SCALE + 2 * GAP;
-    canvas.height = 64 * SCALE + 2 * GAP;
-    canvas.style.width = canvas.width / dpr + 'px';
-    canvas.style.height = canvas.height / dpr + 'px';
-    drawLcd(radio ? radio.lcd : new Uint8Array(1024));
-    paintLcd();
-    // the grid needs at least 3 device pixels per LCD pixel
-    const g = $('lcdGrid');
-    if (g) { g.disabled = SCALE < 3; g.closest('label').classList.toggle('off', SCALE < 3);
-      g.closest('label').dataset.tip = SCALE < 3 ? 'Needs a larger or sharper screen: the pixels are too small for gaps here' : 'Show the gaps between the LCD pixels'; }
-  }
-  // ---- LCD look: UV Studio's colour sets (k5viewer.js COLOR_SETS: [pixels, glass]);
-  // with the backlight off the same colours, darker and greyer; drawn at once ----
-  // [name, pixels, glass, pixels unlit, glass unlit]: grey and orange are UV Studio's; the olive
-  // screen lit is a brighter green, and unlit it is UV Studio's olive (#394d2d).
-  const LCD_SETS = {
-    g: ['Grey', '#2a213f', '#e5e0ec'], o: ['Orange', '#41310a', '#ffc125'],
-    x: ['Olive', '#14240c', '#93bf5c', '#000000', '#394d2d'],
-  };
+  // the colour choice (saved as g / o / x) -> uv-kui's palettes (UV Studio's colour sets)
+  const LCD_PALETTES = { g: 'grey', o: 'orange', x: 'olive' };
   const lcdOpt = { color: 'g', invert: false, grid: false, smooth: false };
-  let lcdRepaint = false, lastLcd = new Uint8Array(1024);
-  // "Smooth screen changes" (off by default): UV Studio's LCD response, pixels rise
-  // at 0.25 and fall at 0.05 per frame, colours blend at 0.15 per frame
-  const pixLevel = new Float32Array(128 * 64);
-  let shownFg = null, shownBg = null;
-  const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  // the backlight off: 45 % darker, half the colour, as a lit LCD looks without light
-  const unlit = (c) => { const l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return c.map((v) => Math.round((l + (v - l) * 0.5) * 0.55)); };
+  let lastLcd = new Uint8Array(1024);
+  function drawLcd(lcd) { if (lcd) lastLcd = lcd.slice(); panel.setScreen(lastLcd); }
+  function applyLcdOpts() {
+    panel.setAttribute('palette', LCD_PALETTES[lcdOpt.color] || 'grey');
+    panel.toggleAttribute('invert', !!lcdOpt.invert);
+    if (lcdOpt.grid) panel.removeAttribute('grid'); else panel.setAttribute('grid', 'off');
+    panel.toggleAttribute('smooth', !!lcdOpt.smooth);
+  }
+  function setBacklight(on) { if (on) panel.removeAttribute('backlight'); else panel.setAttribute('backlight', 'off'); }
+  // the screen's colours as the panel draws them now: [lit, glass] (the GIF's)
   function lcdColors() {
-    const set = LCD_SETS[lcdOpt.color] || LCD_SETS.g, off = radio && !radio.backlight;
-    let fg, bg;
-    if (off && set[3]) { fg = rgb(set[3]); bg = rgb(set[4]); }
-    else { fg = rgb(set[1]); bg = rgb(set[2]); if (off) { fg = unlit(fg); bg = unlit(bg); } }
-    if (lcdOpt.invert) [fg, bg] = [bg, fg];
-    return [fg, bg];
-  }
-  function drawLcd(lcd) { if (lcd) lastLcd = lcd.slice(); lcdRepaint = true; }
-  // one step of the smooth response; true while something still moves
-  function smoothStep(target) {
-    let moving = false;
-    for (let c = 0; c < 3; c++) {
-      const df = (target[0][c] - shownFg[c]) * 0.15, db = (target[1][c] - shownBg[c]) * 0.15;
-      if (Math.abs(df) > 0.1) { shownFg[c] += df; moving = true; } else shownFg[c] = target[0][c];
-      if (Math.abs(db) > 0.1) { shownBg[c] += db; moving = true; } else shownBg[c] = target[1][c];
-    }
-    for (let p = 0; p < 8; p++) for (let x = 0; x < 128; x++) {
-      const byte = lastLcd[p * 128 + x];
-      for (let bit = 0; bit < 8; bit++) {
-        const i = (p * 8 + bit) * 128 + x, t = (byte >> bit) & 1, d = t - pixLevel[i];
-        if (Math.abs(d) < 0.01) pixLevel[i] = t; else { pixLevel[i] += d * (d > 0 ? 0.25 : 0.05); moving = true; }
-      }
-    }
-    return moving;
-  }
-  function paintLcd(crisp) {
-    let [fg, bg] = lcdColors();
-    let levels = null, moving = false;
-    if (lcdOpt.smooth && !crisp) {
-      if (!shownFg) { shownFg = fg.slice(); shownBg = bg.slice(); }
-      moving = smoothStep([fg, bg]);
-      fg = shownFg.map(Math.round); bg = shownBg.map(Math.round); levels = pixLevel;
-    } else {
-      shownFg = fg.slice(); shownBg = bg.slice();
-      for (let p = 0; p < 8; p++) for (let x = 0; x < 128; x++) { const b = lastLcd[p * 128 + x]; for (let bit = 0; bit < 8; bit++) pixLevel[(p * 8 + bit) * 128 + x] = (b >> bit) & 1; }
-    }
-    const W = canvas.width, H = canvas.height, img = ctx.createImageData(W, H), d = img.data;
-    for (let i = 0; i < d.length; i += 4) { d[i] = bg[0]; d[i + 1] = bg[1]; d[i + 2] = bg[2]; d[i + 3] = 255; }
-    const gap = lcdOpt.grid && SCALE >= 3 ? 1 : 0, size = SCALE - gap;
-    const faint = gap ? bg.map((v, k) => Math.round(v + (fg[k] - v) * 0.06)) : null;  // the cell of an unlit pixel
-    for (let p = 0; p < 8; p++) for (let x = 0; x < 128; x++) {
-      const byte = lastLcd[p * 128 + x];
-      for (let bit = 0; bit < 8; bit++) {
-        let c;
-        if (levels) {
-          let a = levels[(p * 8 + bit) * 128 + x];
-          if (faint && a < 0.06) a = 0.06;
-          if (a <= 0.004) continue;
-          c = [0, 1, 2].map((k) => bg[k] + (fg[k] - bg[k]) * a);
-        } else {
-          const on = (byte >> bit) & 1;
-          if (!on && !faint) continue;
-          c = on ? fg : faint;
-        }
-        const x0 = GAP + x * SCALE, y0 = GAP + (p * 8 + bit) * SCALE;
-        for (let yy = 0; yy < size; yy++) {
-          let o = ((y0 + yy) * W + x0) * 4;
-          for (let xx = 0; xx < size; xx++, o += 4) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; }
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return moving;
+    const c = UvKui.lcdColors(LCD_PALETTES[lcdOpt.color] || 'grey', { invert: lcdOpt.invert, backlight: !radio || radio.backlight });
+    return [c.on.map(Math.round), c.bg.map(Math.round)];
   }
 
   // ---- log ----
@@ -265,7 +178,6 @@
       addLog('power', 'Power on: resuming ' + (flash.header(resumeInfo.slot) || {}).name);
       radio.resumeLaunch(resumeInfo);
     } else addLog('power', 'Power on');
-    canvas.classList.remove('dim');
     renderFw();
     renderApps();
     renderServices();
@@ -313,12 +225,11 @@
     }
     if (radio) {
       if (radio.lcdDirty) { drawLcd(radio.lcd); radio.lcdDirty = false; }
-      if (radio.backlight !== lastBacklight) { lastBacklight = radio.backlight; lcdRepaint = true; }
+      if (radio.backlight !== lastBacklight) { lastBacklight = radio.backlight; setBacklight(radio.backlight); }
       const led = [radio.led && 'rx', radio.tx && radio.tx.carrier && 'tx'].filter(Boolean).join(' ');   // (each LED on its own)
       if (led !== lastLed) { lastLed = led; led ? panel.setAttribute('led', led) : panel.removeAttribute('led'); }
       tickUi();
     }
-    if (lcdRepaint) lcdRepaint = paintLcd() === true;          // smooth changes keep repainting until settled
     gifTick();
     wfTick(now);
     if (!document.hidden && !rafPending) { rafPending = true; requestAnimationFrame((t) => frame(t)); }
@@ -953,9 +864,7 @@
   }
   function screenshot() {
     const name = radio && radio.app ? radio.app.h.name : 'radio';
-    paintLcd(true);                                      // the screen as it is, settled
-    canvas.toBlob((b) => download(b, name.replace(/[^\w-]+/g, '_') + '-' + stamp() + '.png'));
-    lcdRepaint = true;
+    panel.lcdCanvas.toBlob((b) => download(b, name.replace(/[^\w-]+/g, '_') + '-' + stamp() + '.png'));
     setStatus('Screenshot saved.');
   }
   $('shot').addEventListener('click', screenshot);
@@ -1220,7 +1129,7 @@
     const g = gif; gif = null;
     $('rec').setAttribute('aria-pressed', 'false'); setIcon($('rec'), 'i-rec');
     $('rec').dataset.tip = 'Record the screen as an animated GIF (R); press again to save it (at most 2 minutes: then it is saved by itself)';
-    const k = 3, m = 6, W = 128 * k + 2 * m, H = 64 * k + 2 * m;
+    const k = 4, ky = 5, m = 8, W = 128 * k + 2 * m, H = 64 * ky + 2 * m;   // (dots 4:5, as the radio's)
     const [fg, bg] = lcdColors();
     const enc = new GifWriter(W, H, [bg, fg]);
     g.frames.push({ lcd: null, t: performance.now() });
@@ -1230,8 +1139,8 @@
         const b = lcd[p * 128 + x];
         if (!b) continue;
         for (let bit = 0; bit < 8; bit++) if (b & (1 << bit)) {
-          const y0 = m + (p * 8 + bit) * k, x0 = m + x * k;
-          for (let yy = 0; yy < k; yy++) px.fill(1, (y0 + yy) * W + x0, (y0 + yy) * W + x0 + k);
+          const y0 = m + (p * 8 + bit) * ky, x0 = m + x * k;
+          for (let yy = 0; yy < ky; yy++) px.fill(1, (y0 + yy) * W + x0, (y0 + yy) * W + x0 + k);
         }
       }
       enc.frame(px, (g.frames[i + 1].t - g.frames[i].t) / 10);
@@ -1385,7 +1294,7 @@
     document.querySelectorAll('#swatches button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === lcdOpt.color)));
     $('lcdInvert').checked = lcdOpt.invert; $('lcdGrid').checked = lcdOpt.grid; $('lcdSmooth').checked = !!lcdOpt.smooth;
   }
-  function setLcd(k, v) { lcdOpt[k] = v; renderLcdOpts(); lcdRepaint = true; saveSoon(); }
+  function setLcd(k, v) { lcdOpt[k] = v; renderLcdOpts(); applyLcdOpts(); saveSoon(); }
   $('swatches').addEventListener('click', (e) => { const b = e.target.closest('button[data-color]'); if (b) setLcd('color', b.dataset.color); });
   $('lcdInvert').addEventListener('change', () => setLcd('invert', $('lcdInvert').checked));
   $('lcdGrid').addEventListener('change', () => setLcd('grid', $('lcdGrid').checked));
@@ -1470,15 +1379,14 @@
     $('upOut').textContent = `${$('up').value} min`;
     env.uptime0 = 0;                                    // a real power-on starts the clock at 0
     if (S0.lcd) Object.assign(lcdOpt, S0.lcd);
-    if (!LCD_SETS[lcdOpt.color]) lcdOpt.color = 'g';
+    if (!LCD_PALETTES[lcdOpt.color]) lcdOpt.color = 'g';
     if (lcdOpt.smooth === undefined || lcdOpt.ghost !== undefined) lcdOpt.smooth = false;
     delete lcdOpt.ghost;
     renderLcdOpts();
     fillTones();
     parseLists(); parseFm(); applyModel(); renderVfo(); renderMem();
     buildKinds(); kindChanged();
-    fitLcd();
-    window.addEventListener('resize', fitLcd);
+    applyLcdOpts();
 
     const stored = await db.get(FLASH_KEY);
     if (stored && stored.length === FLASH_SIZE) useFlash(new Flash(new Uint8Array(stored)));
