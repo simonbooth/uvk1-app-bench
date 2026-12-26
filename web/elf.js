@@ -70,8 +70,9 @@
     for (let i = 0; i < phnum; i++) {
       const o = phoff + i * phentsize;
       const type = v.getUint32(o, true), off = v.getUint32(o + 4, true), vaddr = v.getUint32(o + 8, true);
-      const filesz = v.getUint32(o + 16, true);
-      if (type === 1 && filesz && (vaddr >>> 28) !== 9) segments.push([vaddr, bytes.slice(off, off + filesz)]);
+      const paddr = v.getUint32(o + 12, true), filesz = v.getUint32(o + 16, true);
+      // [run address, bytes, load address]: .data is stored after the code and copied to RAM at reset
+      if (type === 1 && filesz && (vaddr >>> 28) !== 9) segments.push([vaddr, bytes.slice(off, off + filesz), paddr]);
     }
 
     const secs = [];
@@ -95,14 +96,17 @@
       const name = cstr(strtab.off + v.getUint32(o, true));
       if (WANT.includes(name)) sym[name] = v.getUint32(o + 4, true);
     }
-    for (const need of ['app_api', '__mb_workspace_start']) {
-      if (sym[need] === undefined) throw new Error(`This firmware has no ${need}: it was built without overlay apps.`);
-    }
+    // (a firmware without overlay apps - no app_api - boots all the same: it just runs no apps)
+    if (!segments.some(([a]) => (a >>> 24) === 0x08)) throw new Error('This ELF has nothing for the radio\'s flash (0x08000000).');
     const fwa = secs.find((s) => s.nameStr === '.fw_assets');
-    const ver = secs.find((s) => s.nameStr === '.rodata');
-    void ver;
+    const vec = secs.find((s) => s.nameStr === '.isr_vector');
+    // the GNU build ID (its note's descriptor, after a 16-byte head): Fusion's asset zone must carry the same
+    const note = secs.find((s) => s.nameStr === '.note.gnu.build-id');
+    const buildId = note && note.size >= 32 ? Array.from(bytes.subarray(note.off + 16, note.off + 32), (b) => b.toString(16).padStart(2, '0')).join('') : '';
     return {
-      segments: segments.map(([a, d]) => [a, toB64(d)]),
+      buildId,
+      segments: segments.map(([a, d, p]) => [a, toB64(d), p]),
+      vtor: vec ? vec.addr : 0x08002800,
       fwa_addr: fwa ? fwa.addr : 0x90000000,
       fwa: fwa ? toB64(bytes.slice(fwa.off, fwa.off + fwa.size)) : '',
       sym,
@@ -111,5 +115,51 @@
     };
   }
 
-  root.FirmwareElf = { parseElf, elfInfo, symbolize };
+  // A raw firmware image (.bin: what the radio's bootloader writes - Quansheng's own firmware once unpacked, or a
+  // custom firmware's release file): the vector table first, .data stored after the code. Where it goes: from its
+  // reset vector - the application slot after the bootloader (0x08002800), or the flash's start for a whole dump.
+  // Quansheng's update file format (as their updater and k5prog/K5TOOL read it): the image XORed with a repeating
+  // 128-byte key, a 16-byte version string inserted at 0x2000, and a CRC16-XMODEM of all that in the last two bytes.
+  const PACK_KEY = Uint8Array.from(('4722c0525d574894b16060db6fe34c7cd84ad68b30ec25e04cd9007fbfe35405e93a976bb06e0cfbb11ae2c9c15647e9'
+    + 'baf142b6675f0f96f7c93c841b26e14e3b6f66e6a06ab0bfc6a5703aba189e271a535b71b1941e18f2d6810222fd5a2891dbba5d64c6fe86839c'
+    + '501c730311d6af30f42c77b27dbb3f29285722d6928b').match(/../g), (h) => parseInt(h, 16));
+  function crc16(b) {
+    let c = 0;
+    for (const x of b) { c ^= x << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+    return c;
+  }
+  // -> { image, version } or null when the bytes are not a packed file (the CRC is the test)
+  function unpack(bytes) {
+    const n = bytes.length;
+    if (n < 0x2012 || crc16(bytes.subarray(0, n - 2)) !== (bytes[n - 2] | bytes[n - 1] << 8)) return null;
+    const d = new Uint8Array(n - 2);
+    for (let i = 0; i < n - 2; i++) d[i] = bytes[i] ^ PACK_KEY[i % 128];
+    const version = String.fromCharCode(...d.subarray(0x2000, 0x2010)).replace(/\0.*$/s, '').trim();
+    const image = new Uint8Array(n - 18);
+    image.set(d.subarray(0, 0x2000)); image.set(d.subarray(0x2010), 0x2000);
+    return { image, version };
+  }
+
+  function parseBin(bytes) {
+    const vectors = (b) => {
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength), sp = v.getUint32(0, true), reset = v.getUint32(4, true);
+      return { sp, reset, ok: sp > 0x20000000 && sp <= 0x20004000 && (reset & 1) && (reset >>> 20) === 0x080 };
+    };
+    let version = '';
+    if (bytes.length >= 8 && !vectors(bytes).ok) {
+      const u = unpack(bytes);
+      if (!u) throw new Error('This .bin neither starts with a vector table nor is a Quansheng update file (its checksum does not match).');
+      if (!vectors(u.image).ok) throw new Error('This update file unpacks, but not to an image for this radio (no vector table).');
+      bytes = u.image; version = u.version;
+    }
+    if (bytes.length < 0x100 || bytes.length > 0x20000) throw new Error('This file is not a firmware image for the radio (16 KiB to 128 KiB).');
+    const { reset } = vectors(bytes);
+    const fits = (base) => reset - base >= 0xC0 && reset - base < bytes.length;
+    const base = fits(0x08002800) ? 0x08002800 : fits(0x08000000) ? 0x08000000 : -1;
+    if (base < 0) throw new Error('This image\'s reset vector points outside it: it is not linked for the radio\'s flash.');
+    if (base + bytes.length > 0x08020000) throw new Error('This image does not fit in the radio\'s 128 KiB of flash.');
+    return { segments: [[base, toB64(bytes), base]], vtor: base, version, buildId: '', fwa_addr: 0x90000000, fwa: '', sym: {}, fields: null, funcs: [] };
+  }
+
+  root.FirmwareElf = { parseElf, parseBin, elfInfo, symbolize };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

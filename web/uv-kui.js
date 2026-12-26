@@ -865,7 +865,7 @@ const LONG_MS = 500;   // (the firmware's long press: 400 ms - this held past it
 const BASE = `
 :host { display: inline-block; width: var(--uv-radio-width, 340px); container-type: inline-size;
   outline: none; -webkit-tap-highlight-color: transparent; }
-:host(:focus-visible) .radio { outline: .6cqw solid #5aa0ff; outline-offset: .8cqw; border-radius: 3cqw; }
+:host(:focus-visible) .radio { outline: var(--uv-radio-focus-ring, .6cqw solid #5aa0ff); outline-offset: .8cqw; border-radius: 3cqw; }
 * { box-sizing: border-box; }
 .radio { position: relative; user-select: none; -webkit-user-select: none; touch-action: none; }
 button { all: unset; box-sizing: border-box; cursor: pointer; touch-action: none; }

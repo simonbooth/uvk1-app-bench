@@ -15,6 +15,7 @@
       this.bytes = new Uint8Array(size);
       this.view = new DataView(this.bytes.buffer);
       this.readonly = false;          // CPU stores fault (internal flash, system memory)
+      this.io = null;                 // a peripheral: { read(off, size), write(off, size, value) } instead of bytes
     }
   }
 
@@ -36,6 +37,12 @@
     map(base, size) {
       const r = new Region(base, size);
       this.regions.push(r);
+      return r;
+    }
+    // A peripheral's registers: every CPU access goes to io (host bulk reads / writes see the bytes)
+    mapIo(base, size, io) {
+      const r = this.map(base, size);
+      r.io = io;
       return r;
     }
     find(addr) {
@@ -78,6 +85,7 @@
       a >>>= 0;
       const r = this.find(a);
       if (!r) throw new CpuFault('read8 0x' + a.toString(16), this.pc);
+      if (r.io) return r.io.read(a - r.base, 1) & 0xFF;
       if (this.readHooks.length) this.hook(a, 1);
       return r.bytes[a - r.base];
     }
@@ -86,6 +94,7 @@
       if (a & 1) throw new CpuFault('unaligned 16-bit read at 0x' + a.toString(16), this.pc);
       const r = this.find(a);
       if (!r) throw new CpuFault('read16 0x' + a.toString(16), this.pc);
+      if (r.io) return r.io.read(a - r.base, 2) & 0xFFFF;
       if (this.readHooks.length) this.hook(a, 2);
       return r.view.getUint16(a - r.base, true);
     }
@@ -94,6 +103,7 @@
       if (a & 3) throw new CpuFault('unaligned 32-bit read at 0x' + a.toString(16), this.pc);
       const r = this.find(a);
       if (!r) throw new CpuFault('read32 0x' + a.toString(16), this.pc);
+      if (r.io) return r.io.read(a - r.base, 4) >>> 0;
       if (this.readHooks.length) this.hook(a, 4);
       return r.view.getUint32(a - r.base, true);
     }
@@ -102,6 +112,7 @@
       if (this.writeHook) this.writeHook(a, 1);
       const r = this.find(a);
       if (!r) throw new CpuFault('write8 0x' + a.toString(16), this.pc);
+      if (r.io) { r.io.write(a - r.base, 1, v & 0xFF); return; }
       if (r.readonly) throw new CpuFault('write to read-only memory at 0x' + a.toString(16), this.pc);
       r.bytes[a - r.base] = v;
       if (this.writeHooks.length && a >= 0x40000000 && a < 0x60000000) this.peripheralWrite(a, 1, v);
@@ -112,6 +123,7 @@
       const r = this.find(a);
       if (a & 1) throw new CpuFault('unaligned 16-bit write at 0x' + a.toString(16), this.pc);
       if (!r) throw new CpuFault('write16 0x' + a.toString(16), this.pc);
+      if (r.io) { r.io.write(a - r.base, 2, v & 0xFFFF); return; }
       if (r.readonly) throw new CpuFault('write to read-only memory at 0x' + a.toString(16), this.pc);
       r.view.setUint16(a - r.base, v & 0xFFFF, true);
       if (this.writeHooks.length && a >= 0x40000000 && a < 0x60000000) this.peripheralWrite(a, 2, v);
@@ -122,6 +134,7 @@
       const r = this.find(a);
       if (a & 3) throw new CpuFault('unaligned 32-bit write at 0x' + a.toString(16), this.pc);
       if (!r) throw new CpuFault('write32 0x' + a.toString(16), this.pc);
+      if (r.io) { r.io.write(a - r.base, 4, v >>> 0); return; }
       if (r.readonly) throw new CpuFault('write to read-only memory at 0x' + a.toString(16), this.pc);
       r.view.setUint32(a - r.base, v >>> 0, true);
       if (this.writeHooks.length && a >= 0x40000000 && a < 0x60000000) this.peripheralWrite(a, 4, v);
@@ -146,6 +159,46 @@
       this.primask = 0;
       this.steps = 0;
       this.cycles = 0;              // Cortex-M0+ cycles (float: wait states are averaged)
+      // Exceptions (a whole-system run, py32.js): the one taken now (IPSR, 0 thread mode), the host told on a
+      // return (onReturn(n) - its active-priority stack), WFI asleep till an interrupt (the host skips the time)
+      this.ipsr = 0;
+      this.onReturn = null;
+      this.sleeping = false;
+      this.svcTaken = false;        // false: SVC a fault (the app host); true: exception 11
+    }
+
+    // Exception entry (ARMv6-M): the frame on the main stack (8-byte aligned, bit 9 of the stacked xPSR if padded),
+    // LR = EXC_RETURN, PC = the vector. Between instructions: r[15] is the one to come back to.
+    enter(n, vtor) {
+      const m = this.mem, R = this.r;
+      let sp = R[13];
+      const pad = (sp & 4) ? 1 : 0;
+      sp = (sp - 32 - pad * 4) >>> 0;
+      const xpsr = ((this.N << 31) | (this.Z << 30) | (this.C << 29) | (this.V << 28) | (1 << 24) | (pad << 9) | this.ipsr) >>> 0;
+      m.w32(sp, R[0]); m.w32(sp + 4, R[1]); m.w32(sp + 8, R[2]); m.w32(sp + 12, R[3]);
+      m.w32(sp + 16, R[12]); m.w32(sp + 20, R[14]); m.w32(sp + 24, R[15]); m.w32(sp + 28, xpsr);
+      R[13] = sp;
+      R[14] = this.ipsr ? 0xFFFFFFF1 : 0xFFFFFFF9;
+      R[15] = m.r32((vtor + 4 * n) >>> 0) & ~1;
+      this.ipsr = n;
+      this.sleeping = false;
+      this.cycles += 15;            // (the M0+'s interrupt latency)
+    }
+
+    // A branch to EXC_RETURN: the frame back off the stack
+    leave() {
+      const m = this.mem, R = this.r, n = this.ipsr;
+      let sp = R[13];
+      R[0] = m.r32(sp); R[1] = m.r32(sp + 4); R[2] = m.r32(sp + 8); R[3] = m.r32(sp + 12);
+      R[12] = m.r32(sp + 16); R[14] = m.r32(sp + 20);
+      const pc = m.r32(sp + 24), xpsr = m.r32(sp + 28);
+      sp = (sp + 32 + ((xpsr >>> 9) & 1) * 4) >>> 0;
+      R[13] = sp;
+      this.N = xpsr >>> 31; this.Z = (xpsr >>> 30) & 1; this.C = (xpsr >>> 29) & 1; this.V = (xpsr >>> 28) & 1;
+      this.ipsr = xpsr & 0x3F;
+      this.cycles += 10;
+      if (this.onReturn) this.onReturn(n);
+      return pc & ~1;
     }
 
     setNZ(v) { this.N = v >>> 31; this.Z = (v >>> 0) === 0 ? 1 : 0; }
@@ -358,6 +411,7 @@
             if (lr) m.w32(a, R[14]);
           } else if (sub === 6) {                     // CPS
             this.primask = (op & 0x10) ? 1 : 0;
+            if (!this.primask) this.brk = true;       // (a whole-system run: a pending interrupt taken now)
           } else if (sub === 10) {                    // REV REV16 REVSH
             const rd = op & 7, v = R[(op >>> 3) & 7];
             switch ((op >>> 6) & 3) {
@@ -376,6 +430,7 @@
             throw new CpuFault('BKPT #' + (op & 0xFF), pc);
           } else if (sub === 15) {                    // hints: NOP, YIELD, WFE, WFI, SEV
             this.hint = (op >>> 4) & 15;
+            if (this.hint === 3 && this.svcTaken) this.sleeping = true;   // WFI (a whole-system run)
           } else {
             throw new CpuFault('undefined 0x' + op.toString(16), pc);
           }
@@ -397,7 +452,11 @@
         }
         case 0x1A: case 0x1B: {                       // B<cond>, UDF, SVC
           const c = (op >>> 8) & 15;
-          if (c === 15) throw new CpuFault('SVC #' + (op & 0xFF), pc);
+          if (c === 15) {
+            if (!this.svcTaken) throw new CpuFault('SVC #' + (op & 0xFF), pc);
+            this.svcPending = true;                   // (taken by the host after this instruction)
+            break;
+          }
           if (c === 14) throw new CpuFault('UDF #' + (op & 0xFF), pc);
           if (this.cond(c)) { next = (pc + 4 + (((op & 0xFF) << 24) >> 23)) >>> 0; cyc += 1; }
           break;
@@ -422,13 +481,14 @@
           } else if ((op & 0xFFF0) === 0xF380 && (op2 & 0xFF00) === 0x8800) {    // MSR
             const sysm = op2 & 0xFF, v = R[op & 15];
             if (sysm === 8 || sysm === 9) R[13] = v & ~3;
-            else if (sysm === 16) this.primask = v & 1;
+            else if (sysm === 16) { this.primask = v & 1; if (!this.primask) this.brk = true; }
           } else if (op === 0xF3EF && (op2 & 0xF000) === 0x8000) {               // MRS
             const rd = (op2 >>> 8) & 15, sysm = op2 & 0xFF;
             let v = 0;
             if (sysm === 8 || sysm === 9) v = R[13];
             else if (sysm === 16) v = this.primask;
-            else if (sysm <= 7) v = ((this.N << 31) | (this.Z << 30) | (this.C << 29) | (this.V << 28)) >>> 0;
+            else if (sysm <= 7) v = ((sysm & 4 ? 0 : (this.N << 31) | (this.Z << 30) | (this.C << 29) | (this.V << 28)) |
+                                     (sysm & 1 ? this.ipsr : 0)) >>> 0;
             R[rd] = v;
           } else if (op === 0xF3BF && (op2 & 0xFF00) === 0x8F00) {               // DSB DMB ISB
             /* barriers: nothing to do */
@@ -440,6 +500,7 @@
         default:
           throw new CpuFault('undefined 0x' + op.toString(16), pc);
       }
+      if ((next >>> 0) >= 0xFFFFFFF0 && this.ipsr) next = this.leave();   // (next: `& ~1` makes it signed)   // EXC_RETURN (bx lr, pop {pc} in a handler)
       R[15] = next;
       this.cycles += cyc;
     }

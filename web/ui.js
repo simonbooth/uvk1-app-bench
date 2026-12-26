@@ -1,11 +1,11 @@
 // UV-K1 app bench: the page around the emulated radio.
 (function () {
   'use strict';
-  const { Radio } = globalThis.RadioEmu;
+  const { K1Radio } = globalThis.K1Radio;   // the whole radio: the firmware booted from reset (k1radio.js)
   const { Flash, parseApp, SIZE: FLASH_SIZE } = globalThis.ExtFlash;
   const { Air, Mic } = globalThis.VirtualAir;
   const { Speaker } = globalThis.RadioSpeaker;
-  const { parseElf } = globalThis.FirmwareElf;
+  const { parseElf, parseBin } = globalThis.FirmwareElf;
   const $ = (id) => document.getElementById(id);
 
   const MIN_PRESS_MS = 60;
@@ -55,6 +55,13 @@
   const beat = () => { try { localStorage.setItem('uvk1bench.alive.' + RADIO_NO, String(Date.now())); } catch (e) { /* ignore */ } };
   beat(); setInterval(beat, 2000);
   window.addEventListener('pagehide', () => { try { localStorage.removeItem('uvk1bench.alive.' + RADIO_NO); } catch (e) { /* ignore */ } });
+  // The chip UID (16 bytes at 0x1FFF3000). Default: one per tab's radio. The user can override it on the system page.
+  const uidDefault = () => Uint8Array.from({ length: 16 }, (_, i) => (i === 15 ? RADIO_NO : 0x4B + i * 7) & 255);
+  const uidToHex = (u) => [...u].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+  const uidFromHex = (s) => {
+    const h = (s || '').replace(/[^0-9a-fA-F]/g, '');
+    return h.length === 32 ? Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)) : null;
+  };
   const SUFFIX = RADIO_NO === 1 ? '' : '.r' + RADIO_NO;
   const SETTINGS = 'uvk1bench.settings' + SUFFIX, FLASH_KEY = 'flash' + (RADIO_NO === 1 ? '' : '-r' + RADIO_NO);
   function loadSettings() { try { return JSON.parse(localStorage.getItem(SETTINGS)) || {}; } catch (e) { return {}; } }
@@ -64,7 +71,7 @@
       vfo: env.vfo, txok: $('txok').checked, channels: env.channels, lists: $('lists').value, fm: $('fmst').value,
       vol: speaker.volume, hearRx: speaker.hearRx, hearTx: speaker.hearTx,
       amb: $('amb').value, up: $('up').value, heat: $('heat').value, noise: $('noise').checked,
-      gpsOn: $('gpsOn').checked, lat: $('lat').value, lon: $('lon').value, lcd: lcdOpt,
+      gpsOn: $('gpsOn').checked, lat: $('lat').value, lon: $('lon').value, lcd: lcdOpt, uid: uidToHex(env.uid),
       signals: air.signals.filter((x) => !['wav', 'mic', 'remote'].includes(x.kind))
         .map((x) => ({ kind: x.kind, preset: x.preset, label: x.label, freq: x.freq, dbm: x.dbm, bw: x.bw, enabled: x.enabled,
                        hz: x.hz, text: x.text, wpm: x.wpm, digits: x.digits, gapMs: x.gapMs, toneType: x.toneType, toneCode: x.toneCode, mod: x.mod })),
@@ -99,6 +106,7 @@
       { index: 4, freq: 44600625, name: 'PMR 1', list: 3 }, { index: 5, freq: 44601875, name: 'PMR 2', list: 3 }],
     listNames: [], fmStations: [],
     uptime0: 0,
+    uid: uidFromHex(S0.uid) || uidDefault(),   // the chip's UID (0x1FFF3000): one per tab's radio, or the user's own
     txAllowed: (f) => $('txok').checked && f >= 1800000 && f <= 130000000,
     sensor, gps: () => $('gpsOn').checked ? { lat: parseFloat($('lat').value) || 0, lon: parseFloat($('lon').value) || 0 } : null,
     audio: { state: (s) => speaker.stateChange(s) },
@@ -167,7 +175,7 @@
     sensorState.lastT = null;
     env.flash = flash;
     try {
-      radio = new Radio(fw, env);
+      radio = new K1Radio(fw, env);
     } catch (e) {
       radio = null;
       setStatus('This firmware cannot run here: ' + e.message, true);
@@ -213,10 +221,10 @@
       while (radio.T < wallT && budget > 0) {
         let until = wallT;
         if (releaseAt >= 0) until = Math.min(until, releaseAt);
-        const n = radio.run(until, Math.min(budget, 5e5));
+        const Tb = radio.T, n = radio.run(until, Math.min(budget, 5e5));
         budget -= n;
+        if (radio.T <= Tb) break;                              // (no progress: never spin here)
         if (releaseAt >= 0 && radio.T >= releaseAt) { radio.release(); releaseAt = -1; }
-        if (!n && radio.mode === 'app') break;
       }
       timeMapNow();
       speaker.speed = speed;
@@ -226,7 +234,7 @@
     if (radio) {
       if (radio.lcdDirty) { drawLcd(radio.lcd); radio.lcdDirty = false; }
       if (radio.backlight !== lastBacklight) { lastBacklight = radio.backlight; setBacklight(radio.backlight); }
-      const led = [radio.led && 'rx', radio.tx && radio.tx.carrier && 'tx'].filter(Boolean).join(' ');   // (each LED on its own)
+      const led = [radio.led && 'rx', radio.ledRed && 'tx'].filter(Boolean).join(' ');   // (each LED on its own: the BK4829's GPIOs)
       if (led !== lastLed) { lastLed = led; led ? panel.setAttribute('led', led) : panel.removeAttribute('led'); }
       tickUi();
     }
@@ -256,15 +264,14 @@
     if (++uiTick % 10) return;
     if (uiTick % 60 === 0) { refreshUses(); profTick(); }
     const r = radio, a = r.app;
-    const what = r.mode === 'app' && a ? `${a.h.name} running for ${fmt(r.T - a.t0)}` :
-                 r.mode === 'menu' ? 'Apps menu' : r.mode === 'main' ? 'Main screen' : r.mode === 'error' ? 'App error' : 'Starting the next app';
-    $('under').textContent = `${what}, radio on for ${fmt(r.T + r.uptime0)}` + (speed > 1 ? `, at ${speed}×` : '') + (paused ? ', paused' : '');
+    const what = r.mode === 'error' ? 'Firmware crashed' : a ? `${a.h.name} running for ${fmt(r.T - a.t0)}` : 'Firmware running';
+    $('under').textContent = `${what}, radio on for ${fmt(r.T)}` + (speed > 1 ? `, at ${speed}×` : '') + (paused ? ', paused' : '');
     $('pillText').textContent = paused ? 'Paused: ' + what : r.tx.carrier ? 'Transmitting: ' + what : what;
-    $('pillDot').className = 'dot ' + (paused ? 'pause' : r.mode === 'error' ? 'err' : r.tx.carrier ? 'tx' : r.mode === 'app' ? 'run' : '');
+    $('pillDot').className = 'dot ' + (paused ? 'pause' : r.mode === 'error' ? 'err' : r.tx.carrier ? 'tx' : 'run');
     // behind real time: the browser gives this tab too little CPU or too few frames
     const behind = wallT - r.T;
     lagSmooth = lagSmooth * 0.7 + behind * 0.3;
-    if (r.mode === 'app' && !paused && lagSmooth > 500 * speed) {
+    if (!paused && lagSmooth > 500 * speed) {
       setStatus(`This radio is running ${(lagSmooth / 1000).toFixed(1)} s behind real time` + (document.hidden ? ' (the browser slows background tabs)' : '') +
                 '. Radio-to-radio exchanges with timeouts (acknowledgements) can fail: keep the radios in windows side by side.', true);
     } else if (r.mode === 'error') setStatus(r.message + (r.fault ? ': see Debug' : ''), true);
@@ -279,9 +286,9 @@
     });
     const top = Object.entries(r.callCounts).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(', ');
     const rows = [
-      ['State', what], ['Tuned', (f / 100000).toFixed(5) + ' MHz'], ['RSSI', r.mode === 'app' ? Math.round(air.rssi(f, r.T)) + ' dBm' : '–'],
+      ['State', what], ['Tuned', (f / 100000).toFixed(5) + ' MHz'], ['RSSI', Math.round(air.rssi(f, r.T)) + ' dBm' + (r.squelchOpen() ? ', squelch open' : '')],
       ['Stack free', r.app && r.minSp !== 0xFFFFFFFF ? (r.minSp - (r.services.sys_ram_end || 0x20003000)) + ' bytes at least (as on a radio, opened from the Apps menu; keep 240)' : '–'],
-      ['Most called', top || '–'], ['Not emulated', [...r.unknown].join(', ') || 'none called'],
+      ['Not emulated', [...r.unknown].join(', ') || 'none touched'],
       ['Instructions', (r.cpu.steps / 1e6).toFixed(1) + ' million'],
     ];
     $('dbg').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
@@ -349,7 +356,6 @@
         <span class="n">${h.slot + 1}</span>
         <span class="nm">${esc(h.name)}<span class="v">${esc(h.version)}</span></span>
         <span class="acts">
-          <button class="run" data-run="${h.slot}" data-tip="Start ${esc(h.name)} (code ${h.codeSize} B, assets ${h.assetSize} B)">${h.slot === run ? 'Restart' : 'Run'}</button>
           <button data-save="${h.slot}" data-tip="Download as ${esc(h.name)}.app, with its saved settings">Save</button>
           <button data-del="${h.slot}" aria-label="Remove" data-tip="Remove from the radio">✕</button>
         </span></li>`).join('')
@@ -571,7 +577,7 @@
   document.addEventListener('drop', async (e) => {
     for (const f of (e.dataTransfer && e.dataTransfer.files) || []) {
       const bytes = new Uint8Array(await f.arrayBuffer());
-      if (/\.elf$/i.test(f.name)) loadElf(bytes, f.name);
+      if (/\.elf$/i.test(f.name) || (/\.bin$/i.test(f.name) && bytes.length <= 0x20012)) loadElf(bytes, f.name);
       else if (bytes.length === FLASH_SIZE) loadFlash(bytes, f.name);
       else install(bytes, f.name);
     }
@@ -607,15 +613,16 @@
     if (radio && radio.services.sys_version) { try { ver = radio.readStr(radio.services.sys_version, 24); } catch (e) { ver = ''; } }
     let ed = '';
     if (radio && radio.services.sys_edition) { try { ed = radio.readStr(radio.services.sys_edition, 24); } catch (e) { ed = ''; } }
-    panel.setAttribute('firmware', 'F4HWN ' + (ed || 'Fusion'));
-    const rows = [['Source', fwLabel], ['Edition', ed || 'unknown'], ['Version', ver || 'unknown'],
+    panel.setAttribute('firmware', fw === globalThis.FW ? 'F4HWN ' + (ed || 'Fusion') : fwLabel.replace(/\.(elf|bin)$/i, ''));
+    const rows = [['Source', fwLabel], ['Edition', ed || 'unknown'], ['Version', ver || fw.version || 'unknown'],
                   ['App API', radio ? `level ${radio.apiLevel}, ${radio.serviceCount} services` : '–'],
                   ['Overlay', radio ? '0x' + radio.vma.toString(16) : '–']];
     $('fwInfo').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   }
   function loadElf(bytes, name) {
     try {
-      const img = parseElf(bytes);
+      // an ELF (a build: symbols too) or a .bin: a raw image, or a Quansheng update file (unpacked here)
+      const img = bytes[0] === 0x7F && bytes[1] === 0x45 && bytes[2] === 0x4C && bytes[3] === 0x46 ? parseElf(bytes) : parseBin(bytes);
       fw = img; fwLabel = name;
       db.set('firmware', { img, name });
       addLog('firmware', 'Firmware loaded from ' + name);
@@ -651,6 +658,28 @@
   $('sav').addEventListener('change', () => { env.saverMode = $('sav').value; saveSoon(); });
   $('fsknoise').addEventListener('change', () => { env.fskNoise = Number($('fsknoise').value); saveSoon(); });
   $('call').addEventListener('input', () => { env.callsign = $('call').value; saveSoon(); });
+  // Chip ID: a valid 16-byte hex string takes effect on the next power on; blank restores this tab's default.
+  function renderUidHint() {
+    const raw = $('uid').value.trim();
+    const parsed = raw === '' ? uidDefault() : uidFromHex(raw);
+    const isDefault = uidToHex(parsed || []) === uidToHex(uidDefault());
+    const live = uidToHex(env.uid) === uidToHex(parsed || []);
+    $('uid').classList.toggle('bad', !parsed);
+    $('uidHint').textContent = !parsed ? 'Need 16 bytes (32 hex digits).'
+      : (isDefault ? 'This tab\'s default. ' : '') + (live ? 'In use.' : 'Power the radio off and on to apply.');
+  }
+  $('uidReset').addEventListener('click', () => { $('uid').value = uidToHex(uidDefault()); $('uid').dispatchEvent(new Event('change')); });
+  $('uid').addEventListener('input', renderUidHint);
+  $('uid').addEventListener('change', () => {
+    const raw = $('uid').value.trim();
+    const parsed = raw === '' ? uidDefault() : uidFromHex(raw);
+    if (!parsed) { renderUidHint(); return; }
+    env.uid = parsed;
+    $('uid').value = uidToHex(parsed);
+    saveSoon();
+    if (radio) powerOn(null);   // the UID is written into system memory at boot
+    renderUidHint();
+  });
   $('resume').addEventListener('change', saveSoon);
   // Off and on: the radio starts again, its clock from 0 (or from `already` ms, once).
   function powerCycle(already) {
@@ -1362,6 +1391,7 @@
   async function boot() {
     $('model').value = env.model; $('panelSkin').value = panelSkin; $('bat').value = env.battery; $('batOut').textContent = env.battery.toFixed(2) + ' V';
     $('bl').value = String(env.blTimeoutS); $('sav').value = env.saverMode; $('fsknoise').value = String(env.fskNoise || 0); $('call').value = env.callsign;
+    $('uid').value = uidToHex(env.uid); renderUidHint();
     if (S0.resume !== undefined) $('resume').checked = S0.resume;
     if (S0.txok !== undefined) $('txok').checked = S0.txok;
     if (S0.lists) $('lists').value = S0.lists;
@@ -1397,7 +1427,9 @@
     }
     readOfficial();                                      // the official catalog: from GitHub, or kept, or built in
     const fwStored = await db.get('firmware');
-    if (fwStored && fwStored.img) { fw = fwStored.img; fwLabel = fwStored.name; }
+    // (an image saved before the whole-system emulator has no load addresses: its .data would be lost at reset)
+    if (fwStored && fwStored.img && fwStored.img.segments.every((s) => s.length >= 3)) { fw = fwStored.img; fwLabel = fwStored.name; }
+    else if (fwStored && fwStored.img) { db.del('firmware'); setStatus(`${fwStored.name} was saved by an older bench: load the ELF again to run it.`, true); }
 
     await air.loadPresets(globalThis.AIR_PRESETS || []);
     if (S0.signals) for (const s of S0.signals) air.add({ ...s, t0: 0 });

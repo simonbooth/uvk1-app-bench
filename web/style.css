@@ -112,6 +112,9 @@ svg { fill: currentColor; }
 /* ---- the radio: uv-kui's <uv-radio> (its look is its skin's, inside its shadow DOM) ---- */
 #radio { --uv-radio-width: 400px; }
 #radio[skin="minimal"] { --uv-radio-width: 560px; }
+/* (it takes the keyboard when clicked: a ring around the whole radio is noise - its keys show what is pressed) */
+#radio { --uv-radio-focus-ring: none; }
+#radio:focus, #radio:focus-visible { outline: none; }
 
 .under { margin: 14px 0 0; text-align: center; color: var(--muted); font-size: 13px; min-height: 1.4em; }
 .keys-hint { margin: 2px 0 0; max-width: 380px; text-align: center; color: var(--muted); font-size: 12px; opacity: .8; }
@@ -135,6 +138,8 @@ svg { fill: currentColor; }
 .status { margin: 12px 4px 0; padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, .18); font-size: 14px; color: var(--muted); }
 .status:empty { display: none; }
 .status.bad { color: #ffcf8a; }
+input.bad { border-color: #e0794a; outline-color: #e0794a; }
+#uid { font-family: ui-monospace, monospace; letter-spacing: .02em; }
 
 .card { margin-top: 14px; padding: 16px 18px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-line); }
 .card h2 { margin: 0; font: 600 21px/1.2 var(--cond); letter-spacing: .01em; }

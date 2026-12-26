@@ -7,7 +7,15 @@
   const BIAS = 2048, HISS = 40, FLOOR = -122, SQUELCH = -114;
   const TAU = 2 * Math.PI;
 
-  function gauss() { return root.RadioEmu ? root.RadioEmu.gauss() : 0; }
+  let spare = null;
+  function gauss() {                       // a standard normal draw (Marsaglia's polar method, a pair at a time)
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    let u, v, s;
+    do { u = Math.random() * 2 - 1; v = Math.random() * 2 - 1; s = u * u + v * v; } while (s >= 1 || s === 0);
+    const f = Math.sqrt(-2 * Math.log(s) / s);
+    spare = v * f;
+    return u * f;
+  }
   // A wall clock in milliseconds that all the tabs share (the epoch, sub-millisecond).
   const wallNow = () => (root.performance ? (performance.timeOrigin || 0) + performance.now() : Date.now());
 

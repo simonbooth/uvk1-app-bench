@@ -71,7 +71,8 @@
       if (!this.playing() || T1 <= T0) { this.rxNext = null; return; }
       const s = this.state || {};
       const fm = radio.fm && radio.fm.on && !radio.fm.mute;
-      const listening = !s.txOn && (fm || ((s.audioPath || this.hearRx) && radio.mode === 'app'));
+      // (the firmware switches the speaker amp: audioPath; hearRx also plays what it keeps muted)
+      const listening = !s.txOn && (fm || s.audioPath || this.hearRx);
       const rxOn = listening && (fm || (radio.squelchOpen ? radio.squelchOpen() : air.squelch(radio.tuned(), T0)));
       // the squelch tail: a short burst of noise as a carrier goes away, before the squelch shuts
       if (!rxOn && this.rxWas && listening && !fm) this.tail(T0);

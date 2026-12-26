@@ -28,7 +28,12 @@ def api_fields():
 
 with open(ELF, "rb") as f:
     elf = ELFFile(f)
-    segs = [(s["p_vaddr"], s.data()) for s in elf.iter_segments() if s["p_type"] == "PT_LOAD" and s["p_filesz"]]
+    # [run address, bytes, load address]: .data runs in RAM but is stored in flash after the code (the
+    # whole-system emulator loads it where a programmer writes it; the reset handler copies it)
+    segs = [(s["p_vaddr"], s.data(), s["p_paddr"]) for s in elf.iter_segments() if s["p_type"] == "PT_LOAD" and s["p_filesz"]]
+    vec = elf.get_section_by_name(".isr_vector")
+    note = elf.get_section_by_name(".note.gnu.build-id")   # Fusion's asset zone carries the same ID
+    build_id = note.data()[16:32].hex() if note else ""
     syms = list(elf.get_section_by_name(".symtab").iter_symbols())
     sym = {s.name: s["st_value"] for s in syms}
     # function symbols for the profiler and fault reports: [address, size, name]
@@ -39,7 +44,9 @@ with open(ELF, "rb") as f:
 want = ["app_api", "__mb_workspace_start", "_estack", "FW_ASSETS_Read", "FW_ASSETS_ReadStr",
         "gBatteryDisplayLevel", "gBatteryVoltageAverage", "gSetting_battery_text"]
 out = dict(
-    segments=[[a, base64.b64encode(d).decode()] for a, d in segs if a >> 28 != 9],
+    segments=[[a, base64.b64encode(d).decode(), p] for a, d, p in segs if a >> 28 != 9],
+    vtor=vec["sh_addr"] if vec else 0x08002800,
+    buildId=build_id,
     fwa_addr=fwa_addr, fwa=base64.b64encode(fwa_data).decode(),
     sym={k: sym[k] for k in want if k in sym},
     fields=api_fields(),
@@ -48,5 +55,5 @@ out = dict(
 js = "// F4HWN Fusion firmware image (Apache-2.0, github.com/armel/uv-k1-k5v3-firmware-custom)\n" \
      "globalThis.FW = " + json.dumps(out, separators=(",", ":")) + ";\n"
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "firmware.js"), "w").write(js)
-print("functions", len(funcs)); print("segments", [(hex(a), len(d)) for a, d in segs], "fwa", len(fwa_data), "fields", len(out["fields"]))
+print("functions", len(funcs)); print("segments", [(hex(a), len(d), hex(p)) for a, d, p in segs], "fwa", len(fwa_data), "fields", len(out["fields"]))
 print(out["sym"])

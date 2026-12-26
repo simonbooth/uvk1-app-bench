@@ -90,7 +90,7 @@
           <h2>Apps in the radio</h2>
           <label class="btn accent file" data-tip="Choose one or more .app files"><input type="file" id="file" accept=".app" multiple>Install</label>
         </div>
-        <p class="hint">Run one here, or on the radio: MENU, then ▲ ▼ and MENU. Drop .app files anywhere on the page to install them.</p>
+        <p class="hint">The firmware runs them itself: on the radio, F then 7 opens its Apps menu, ▲ ▼ and MENU start one. Drop .app files anywhere on the page to install them.</p>
         <ol class="apps" id="apps"></ol>
       </div>
       <details class="card fold" id="catalogCard" open>
@@ -168,16 +168,17 @@
             <select id="model" data-tip="The keys (UV-K1: ◀ ▶) and nav_dir()"><option value="k1">UV-K1</option><option value="k5">UV-K5 V3</option></select></label>
           <label>Panel
             <select id="panelSkin" data-tip="How the radio is drawn: the bench's panel, the radio as it looks, or the screen and keys side by side"><option value="workbench">Bench</option><option value="real">Real radio</option><option value="minimal">Side by side</option></select></label>
-          <label>Backlight off after
+          <!-- the old host emulator's settings: the firmware now keeps its own (its menu) -->
+          <label hidden>Backlight off after
             <select id="bl" data-tip="The backlight goes off after this time without a key"><option value="0">never</option><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
           <label>FSK noise
             <select id="fsknoise" data-tip="Noise now and then matches the FSK sync word on a real radio: a sync interrupt, a few garbage words and no end. Apps that receive FSK must re-arm on their own; this tries them"><option value="0">off</option><option value="10000">every ~10 s</option><option value="3000">every ~3 s</option></select></label>
-          <label>Screen saver
+          <label hidden>Screen saver
             <select id="sav" data-tip="The firmware's SetSav menu (OFF on a new radio). When it is on and the backlight goes off, an app with the screen-saver flag pauses its drawing (APP_KEY_SAVER) and the radio shows its logo or matrix; the bench shows the app's last screen, dimmed. OFF: the app keeps drawing with the backlight off"><option value="off">OFF</option><option value="logo">LOGO</option><option value="logoplus">LOGO+</option><option value="matrix">MATRIX</option></select></label>
-          <label>Callsign <input id="call" maxlength="10" value="F4HWN" autocomplete="off" data-tip="What boot_callsign() returns"></label>
+          <label hidden>Callsign <input id="call" maxlength="10" value="F4HWN" autocomplete="off" data-tip="What boot_callsign() returns"></label>
           <label class="f-wide">Battery <output id="batOut"></output>
             <input type="range" id="bat" min="6.0" max="8.6" step="0.05" value="7.9" data-tip="Below 6.3 V or above 8.5 V tx_state() refuses to transmit"></label>
-          <label class="check f-wide" data-tip="As the radio does: an app running at switch-off starts again, with its last logged settings"><input type="checkbox" id="resume" checked> Resume the app when the radio is switched on</label>
+          <label hidden class="check f-wide" data-tip="As the radio does: an app running at switch-off starts again, with its last logged settings"><input type="checkbox" id="resume" checked> Resume the app when the radio is switched on</label>
         </div>
       </div>
       <div class="card">
@@ -198,7 +199,8 @@
           <label class="check f-wide" data-tip="The tones the radio transmits (CW, AFSK), as a monitor"><input type="checkbox" id="hearTx" checked> Hear what the radio transmits</label>
         </div>
       </div>
-      <div class="card">
+      <!-- the old host emulator's VFO and memories: the firmware now has its own -->
+      <div class="card" hidden>
         <h2>VFO</h2>
         <p class="hint">What rx_freq(), tx_freq(), beam_get() and vfo_stage() see; an app that stages a VFO changes it here.</p>
         <div class="form">
@@ -215,7 +217,7 @@
         </div>
         <p class="hint" id="txNote"></p>
       </div>
-      <div class="card">
+      <div class="card" hidden>
         <h2>Memory channels</h2>
         <p class="hint">What mr() returns. Apps can select one; Beam saves into the first free one.</p>
         <div class="table-wrap"><table class="mem"><thead><tr><th data-tip="Memory number, 1 to 1024">No.</th><th data-tip="Receive frequency">MHz</th><th data-tip="Up to 10 characters">Name</th><th data-tip="The scan list it belongs to">List</th><th></th></tr></thead><tbody id="mem"></tbody></table></div>
@@ -354,8 +356,18 @@
         <dl class="info" id="fwInfo"></dl>
         <p class="hint">Build the firmware, flash the .bin to the radio and load build/Fusion/f4hwn.fusion.elf here: apps then run on the same firmware.</p>
         <div class="row-btns">
-          <label class="btn file" data-tip="build/Fusion/f4hwn.fusion.elf of your build; this browser keeps it"><input type="file" id="elfIn" accept=".elf">Load ELF</label>
+          <label class="btn file" data-tip="An ELF of your build (with its symbols), or a firmware .bin: a release, or Quansheng's own firmware as a raw image. This browser keeps it"><input type="file" id="elfIn" accept=".elf,.bin">Load firmware</label>
           <button class="btn" id="elfReset" data-tip="Back to the Fusion v7.0.0 built into this page">Built-in firmware</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Chip ID</h2>
+        <p class="hint">The 16-byte unique ID the MCU reports at 0x1FFF3000. Each tab's radio gets its own by default; set it to test firmware that reads the chip ID. It is written at boot, so a change applies on the next power on.</p>
+        <div class="form">
+          <label class="f-wide">Unique ID (hex)
+            <input id="uid" maxlength="47" spellcheck="false" autocomplete="off" autocapitalize="off" data-tip="16 bytes as hex, spaces allowed. Blank restores this tab's default."></label>
+          <p class="hint f-wide" id="uidHint"></p>
+          <div class="row-btns"><button class="btn small" id="uidReset" data-tip="Back to this tab's default ID">Default</button></div>
         </div>
       </div>
       <div class="card">
@@ -415,7 +427,10 @@
 <script src="cpu.js"></script>
 <script src="elf.js"></script>
 <script src="flash.js"></script>
-<script src="emu.js"></script>
+<script src="py32.js"></script>
+<script src="k1board.js"></script>
+<script src="bk4819.js"></script>
+<script src="k1radio.js"></script>
 <script src="air.js"></script>
 <script src="audio.js"></script>
 <script src="tones.js"></script>
